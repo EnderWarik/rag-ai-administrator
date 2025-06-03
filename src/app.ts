@@ -3,6 +3,7 @@ import {GraphController, IMessageService} from "@/modules/langGraph/GraphControl
 import {ConsoleMessageService} from "@/modules/message/ConsoleMessageService";
 import {IAIService} from "@/modules/ai/interfaces/IAIService";
 import {OpenAIService} from "@/modules/ai/OpenAIService";
+import {createLogger} from "@/modules/logger/Logger";
 dotenv.config();
 
 async function main() {
@@ -19,8 +20,10 @@ async function main() {
     console.log("Используем OpenAIService (ChatGPT).");
 
     new GraphController({ messageService, aiService });
-
 }
+
+
+
 
 main().catch((e) => {
     console.error("Fatal error:", e);
