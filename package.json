@@ -14,6 +14,7 @@
   "type": "commonjs",
   "devDependencies": {
     "@types/node": "^22.15.29",
+    "ts-node": "^10.9.2",
     "ts-node-dev": "^2.0.0",
     "typescript": "^5.8.3",
     "vite": "^6.3.5",
@@ -21,7 +22,11 @@
     "vite-tsconfig-paths": "^5.1.4"
   },
   "dependencies": {
+    "@langchain/core": "^0.3.57",
+    "@langchain/langgraph": "^0.3.0",
+    "@langchain/openai": "^0.5.11",
     "dotenv": "^16.5.0",
-    "langchain": "^0.3.27"
+    "langchain": "^0.3.27",
+    "langsmith": "^0.3.30"
   }
 }
