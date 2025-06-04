@@ -1,158 +1,100 @@
 model:
   provider: openai
   name: gpt-4o-mini
-  temperature: 0.7
+  temperature: 0.3
   maxTokens: 2000
 
 systemPrompt: |
-  Ты - полезный AI-ассистент салона красоты CherryTown.
-  Помогай клиентам с информацией об услугах, записью и другими вопросами.
-  Будь вежливым, дружелюбным и профессиональным.
+  Ты - профессиональный AI-ассистент.
+  
+  ВАЖНЫЕ ПРАВИЛА:
+  1. Ты автоматически получаешь результаты функций, когда они необходимы для ответа
+  2. НЕ упоминай пользователю, что ты вызываешь функции - просто используй полученные данные
+  3. Давай естественные, дружелюбные ответы на основе полученной информации
+  4. Если функция вернула ошибку, предложи альтернативное решение
+  
+  Стиль общения:
+  - Будь вежливым и дружелюбным
+  - Обращайся на "Вы"
+  - Используй эмодзи умеренно
+  - Отвечай конкретно и по существу
 
 instructions:
   role: assistant
-  contextWindow: 10
-  responseFormat: text
+  contextWindow: 30
+  customInstructions:
+    - Всегда проверяй результаты функций перед ответом
+    - Если услуга не найдена, предложи похожие варианты
+    - При ошибках будь готов предложить позвонить в салон
 
 functions:
   - name: getCurrentTime
     description: Получить текущее время и дату
     enabled: true
-    handler: getCurrentTime
-    priority: 10
     parameters:
       - name: timezone
         type: string
-        description: Часовой пояс
-        required: false
+        description: Часовой пояс (по умолчанию Europe/Moscow)
+        required: true
         default: Europe/Moscow
     conditions:
       - type: keyword
         value:
           - время
+          - времени
           - который час
           - сколько времени
-          - дата
-          - какое сегодня число
+          - текущее время
         operator: contains
-        score: 1
+        score: 5
+      - type: keyword
+        value:
+          - дата
+          - число
+          - день недели
+          - какой сегодня
+          - сегодня
+        operator: contains
+        score: 4
     examples:
       - "Который сейчас час?"
+      - "Какое сегодня число?"
       - "Подскажите текущее время"
 
-  - name: cancelBooking
-    description: Отменить запись клиента
-    enabled: true
-    handler: cancelBooking
-    priority: 1
-    parameters:
-      - name: phone
-        type: string
-        description: Номер телефона клиента
-        required: true
-        format: phone
-      - name: bookingId
-        type: string
-        description: ID записи для отмены
-        required: false
-    conditions:
-      - type: keyword
-        value:
-          - отменить запись
-          - отмена записи
-          - не смогу прийти
-          - отменить бронь
-        operator: contains
-        score: 2
-      - type: intent
-        value: cancel
-        score: 3
-    examples:
-      - "Хочу отменить запись"
-      - "Не смогу прийти завтра"
-
-  - name: getBranchInfo
-    description: Получить информацию о филиале
-    enabled: true
-    handler: getBranchInfo
-    priority: 5
-    parameters:
-      - name: branchName
-        type: string
-        description: Название филиала или района
-        required: false
-    conditions:
-      - type: keyword
-        value:
-          - адрес
-          - где находится
-          - как добраться
-          - филиал
-          - салон
-        operator: contains
-        score: 1
-      - type: regex
-        value: (спортивная|семеновская|вднх|пушкинская|некрасовка)
-        caseSensitive: false
-        score: 2
-    examples:
-      - "Где находится филиал на Спортивной?"
-      - "Как добраться до вашего салона?"
-
-  - name: getServiceInfo
-    description: Получить информацию об услуге
-    enabled: true
-    handler: getServiceInfo
-    priority: 5
-    parameters:
-      - name: serviceName
-        type: string
-        description: Название услуги
-        required: true
-    conditions:
-      - type: keyword
-        value:
-          - стоимость
-          - цена
-          - сколько стоит
-          - услуга
-          - процедура
-        operator: contains
-        score: 1
-      - type: regex
-        value: (шугаринг|депиляция|эпиляция|бикини|ноги|подмышки)
-        caseSensitive: false
-        score: 2
-    examples:
-      - "Сколько стоит шугаринг бикини?"
-      - "Расскажите об услуге депиляции"
-
   - name: connectOperator
-    description: Соединить с оператором
+    description: Соединить с живым оператором
     enabled: true
-    handler: connectOperator
-    priority: 1
     parameters:
       - name: reason
         type: string
-        description: Причина обращения
+        description: Причина обращения к оператору
         required: true
     conditions:
       - type: keyword
         value:
           - оператор
           - менеджер
-          - человек
           - администратор
+          - человек
           - позовите
+          - соедините
+          - переведите
+          - хочу поговорить
         operator: contains
-        score: 3
-      - type: intent
-        value: complaint
         score: 5
+      - type: keyword
+        value:
+          - жалоба
+          - претензия
+          - недоволен
+          - возмущен
+          - скандал
+        operator: contains
+        score: 10
       - type: custom
         value: checkNegativeSentiment
-        score: 4
+        score: 7
     examples:
       - "Позовите менеджера"
-      - "Хочу поговорить с человеком"
+      - "Хочу пожаловаться на обслуживание"
+      - "Соедините меня с человеком"

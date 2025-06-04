@@ -5,7 +5,7 @@ import {IModelConfig} from "@/modules/config/interfaces/IModelConfig";
 
 export interface IAIConfig {
     model: IModelConfig;
-    systemPrompt?: string;
+    systemPrompt: string;
     instructions?: IInstructionConfig;
     functions?: IFunctionConfig[];
     tools?: IToolConfig[];
