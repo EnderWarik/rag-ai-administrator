@@ -5,6 +5,7 @@ import {Logger} from "@/modules/logger/Logger";
 import {IAIConfig} from "@/modules/config/interfaces/IAIConfig";
 import {BaseChatModel} from "@langchain/core/dist/language_models/chat_models";
 import ToolsManager from "@/modules/lang-graph/ToolsManager";
+import PromptGenerator from "@/modules/lang-graph/PromptGenerator";
 
 enum AgentNodeEnum {
     agent = "agent",
@@ -15,8 +16,9 @@ export class GraphController {
     private aiModel: BaseChatModel;
     private graphPromise: Promise<any>;
     private toolsManager: ToolsManager;
-    private config: IAIConfig;
+
     private logger: Logger;
+    private baseSystemPrompt: string
 
     constructor({aiModel, config, toolsManager}: {
         aiModel: BaseChatModel,
@@ -25,11 +27,17 @@ export class GraphController {
     }) {
         this.logger = createLogger("GraphController");
         this.aiModel = aiModel;
-        this.config = config;
+
+        const promptGenerator = new PromptGenerator(config)
+        this.baseSystemPrompt = promptGenerator.generateEnhancedSystemPrompt();
+        this.logger.debug(this.baseSystemPrompt)
+
         this.toolsManager = toolsManager;
         this.graphPromise = this.buildAndCompileGraph();
 
+
     }
+
 
     getGraphPromise(): Promise<any> {
         return this.graphPromise;
@@ -48,7 +56,7 @@ export class GraphController {
 
                     // Добавляем системный промпт если его еще нет
                     if (messages.length === 0 || !(messages[0] instanceof SystemMessage)) {
-                        messages.unshift(new SystemMessage(this.config.systemPrompt));
+                        messages.unshift(new SystemMessage(this.baseSystemPrompt));
                     }
 
                     this.logger.debug("🤖 Отправка сообщений в модель", {

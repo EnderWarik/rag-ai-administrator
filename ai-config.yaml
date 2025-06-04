@@ -34,7 +34,7 @@ functions:
     parameters:
       - name: timezone
         type: string
-        description: Часовой пояс (по умолчанию Europe/Moscow)
+        description: Часовой пояс
         required: true
         default: Europe/Moscow
     conditions:
@@ -45,8 +45,6 @@ functions:
           - который час
           - сколько времени
           - текущее время
-        operator: contains
-        score: 5
       - type: keyword
         value:
           - дата
@@ -54,8 +52,6 @@ functions:
           - день недели
           - какой сегодня
           - сегодня
-        operator: contains
-        score: 4
     examples:
       - "Который сейчас час?"
       - "Какое сегодня число?"
@@ -91,9 +87,6 @@ functions:
           - скандал
         operator: contains
         score: 10
-      - type: custom
-        value: checkNegativeSentiment
-        score: 7
     examples:
       - "Позовите менеджера"
       - "Хочу пожаловаться на обслуживание"

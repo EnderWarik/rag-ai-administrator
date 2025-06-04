@@ -22,7 +22,6 @@ export class AIConfigManager {
 
     }
 
-
     public getConfig(): IAIConfig {
         return this.config;
     }
@@ -67,5 +66,6 @@ export class AIConfigManager {
 
         return config;
     }
+
 
 }
