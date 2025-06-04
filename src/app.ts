@@ -20,7 +20,7 @@ async function main() {
     const controller = new GraphController(
         {
             aiService,
-            configPath: './config/ai-config.yaml'
+            configPath: process.env.AI_CONFIG_PATH
         });
 
     //todo: сделать проверку env

@@ -5,4 +5,4 @@ export interface IToolConfig {
     config?: Record<string, any>;
 }
 
-export type ToolConfigType = 'retrieval' | 'code_interpreter' | 'custom';
+export type ToolConfigType = 'function' | 'retrieval' | 'code_interpreter';

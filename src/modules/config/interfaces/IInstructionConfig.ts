@@ -1,6 +1,5 @@
 export interface IInstructionConfig {
-    systemRole?: string;
-    systemPrompt?: string;
+    role?: string;
     contextWindow?: number;
     responseFormat?: ResponseType;
     customInstructions?: string[];

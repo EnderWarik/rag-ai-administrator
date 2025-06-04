@@ -1,14 +1,17 @@
 export interface IFunctionCondition {
-    type: FunctionConditionEnum
-    value: string | string[];
-    operator?: FunctionConditionOperator
+    type: FunctionConditionEnum;
+    value: string | string[] | RegExp;
+    operator?: FunctionConditionOperator;
+    caseSensitive?: boolean;
+    score?: number;
 }
 
 export enum FunctionConditionEnum {
     'keyword',
     'intent',
+    'regex',
     'context',
-    'user'
+    'custom'
 }
 
-export type FunctionConditionOperator = 'contains' | 'equals' | 'startsWith' | 'regex';
+export type FunctionConditionOperator = 'contains' | 'equals' | 'startsWith' | 'endsWith' | 'matches';
