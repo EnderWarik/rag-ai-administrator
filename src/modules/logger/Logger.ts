@@ -51,7 +51,7 @@ export class Logger {
     }
 
 
-    private log(level: LogLevelEnum, message: string, context: ILogContext = {}, error?: Error): void {
+    private log(level: LogLevelEnum, message: string, context: ILogContext = {}, error?: Error ): void {
         if (level > this.config.level) {
             return;
         }
@@ -65,9 +65,17 @@ export class Logger {
         };
 
         if (error) {
+
+            let msg = ""
+            if (error.message && error.reason) {
+                msg = `${error.message}/${error.reason}`;
+            } else {
+                msg = error.message || error.reason || "Неизвестная ошибка";
+            }
+
             logEntry.error = {
                 name: error.name,
-                message: error.message,
+                message: msg,
                 stack: error.stack,
             };
         }
@@ -97,7 +105,7 @@ export class Logger {
         output(logLine);
 
         if (error) {
-            const errorMessage = this.colorize(`  Error: ${error.message}`, this.colors.red);
+            const errorMessage = this.colorize(`  Error: ${logEntry.error.message}`, this.colors.red);
             output(errorMessage);
         }
 
@@ -113,7 +121,7 @@ export class Logger {
         }
     }
 
-    error(message: string, error?: Error, context: ILogContext = {},): void {
+    error(message: string, error?: Error, context: ILogContext = {}): void {
         this.log(LogLevelEnum.ERROR, message, context, error);
     }
 

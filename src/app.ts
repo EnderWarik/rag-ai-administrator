@@ -1,10 +1,10 @@
 import * as dotenv from "dotenv";
-import {GraphController, IMessageService} from "@/modules/langGraph/GraphController";
-import {ConsoleMessageService} from "@/modules/message/ConsoleMessageService";
+import {GraphController, IMessageAdapter} from "@/modules/lang-graph/GraphController";
 import {IAIService} from "@/modules/ai/interfaces/IAIService";
 import {OpenAIService} from "@/modules/ai/OpenAIService";
 import {appLogger} from "@/modules/logger/appLogger";
 import {setupGlobalErrorHandling} from "@/modules/logger/composables/setupGlobalErrorHandling";
+import {ConsoleAdapter} from "@/modules/adapters/ConsoleAdapter";
 
 dotenv.config();
 
@@ -12,8 +12,7 @@ async function main() {
     appLogger.info("Приложение начало работу")
 
     setupGlobalErrorHandling()
-
-    const messageService: IMessageService = new ConsoleMessageService();
+    const messageService: IMessageAdapter = new ConsoleAdapter();
 
     const key = process.env.OPENAI_API_KEY;
     if (!key) {
@@ -22,7 +21,10 @@ async function main() {
     }
     const aiService: IAIService = new OpenAIService(key);
 
-    new GraphController({ messageService, aiService });
+    const controller = new GraphController({ aiService });
+
+    controller.registerAdapter(messageService)
+    controller.startAll()
     appLogger.info("Приложение закончило инициализацию")
 }
 
