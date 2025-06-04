@@ -20,6 +20,30 @@ export class Logger {
         };
     }
 
+    error(message: string, error?: Error, context: ILogContext = {}): void {
+        this.log(LogLevelEnum.ERROR, message, context, error);
+    }
+
+    warn(message: string, context: ILogContext = {}): void {
+        this.log(LogLevelEnum.WARN, message, context);
+    }
+
+    info(message: string, context: ILogContext = {}): void {
+        this.log(LogLevelEnum.INFO, message, context);
+    }
+
+    debug(message: string, context: ILogContext = {}): void {
+        this.log(LogLevelEnum.DEBUG, message, context);
+    }
+
+    time(label: string): () => void {
+        const start = Date.now();
+        return () => {
+            const duration = Date.now() - start;
+            this.info(`Timer completed`, {label, duration: `${duration}ms`});
+        };
+    }
+
     private isProduction(): boolean {
         return process.env.NODE_ENV === 'production';
     }
@@ -51,7 +75,18 @@ export class Logger {
     }
 
 
-    private log(level: LogLevelEnum, message: string, context: ILogContext = {}, error?: Error ): void {
+    // child(context: ILogContext): Logger {
+    //     const childLogger = new Logger(this.config);
+    //     const originalLog = childLogger.log.bind(childLogger);
+    //
+    //     childLogger.log = (level: LogLevelEnum, message: string, logContext: ILogContext = {}, error?: Error) => {
+    //         originalLog(level, message, { ...context, ...logContext }, error);
+    //     };
+    //
+    //     return childLogger;
+    // }
+
+    private log(level: LogLevelEnum, message: string, context: ILogContext = {}, error?: Error): void {
         if (level > this.config.level) {
             return;
         }
@@ -65,17 +100,9 @@ export class Logger {
         };
 
         if (error) {
-
-            let msg = ""
-            if (error.message && error.reason) {
-                msg = `${error.message}/${error.reason}`;
-            } else {
-                msg = error.message || error.reason || "Неизвестная ошибка";
-            }
-
             logEntry.error = {
                 name: error.name,
-                message: msg,
+                message: error.message,
                 stack: error.stack,
             };
         }
@@ -114,47 +141,11 @@ export class Logger {
         }
 
         if (error && error.stack) {
-            const stackLines = error.stack.split('\n').slice(1); // Убираем первую строку (она дублирует message)
+            const stackLines = error.stack.split('\n').slice(1);
             stackLines.forEach(line => {
                 output(this.colorize(`    ${line}`, this.colors.red));
             });
         }
-    }
-
-    error(message: string, error?: Error, context: ILogContext = {}): void {
-        this.log(LogLevelEnum.ERROR, message, context, error);
-    }
-
-    warn(message: string, context: ILogContext = {}): void {
-        this.log(LogLevelEnum.WARN, message, context);
-    }
-
-    info(message: string, context: ILogContext = {}): void {
-        this.log(LogLevelEnum.INFO, message, context);
-    }
-
-    debug(message: string, context: ILogContext = {}): void {
-        this.log(LogLevelEnum.DEBUG, message, context);
-    }
-
-
-    // child(context: ILogContext): Logger {
-    //     const childLogger = new Logger(this.config);
-    //     const originalLog = childLogger.log.bind(childLogger);
-    //
-    //     childLogger.log = (level: LogLevelEnum, message: string, logContext: ILogContext = {}, error?: Error) => {
-    //         originalLog(level, message, { ...context, ...logContext }, error);
-    //     };
-    //
-    //     return childLogger;
-    // }
-
-    time(label: string): () => void {
-        const start = Date.now();
-        return () => {
-            const duration = Date.now() - start;
-            this.info(`Timer completed`, { label, duration: `${duration}ms` });
-        };
     }
 }
 

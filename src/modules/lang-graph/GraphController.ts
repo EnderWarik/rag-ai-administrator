@@ -1,18 +1,12 @@
-import { ChatOpenAI } from "@langchain/openai";
-import { StateGraph, MessagesAnnotation, START, END } from "@langchain/langgraph";
-import { HumanMessage, AIMessage, BaseMessage } from "@langchain/core/messages";
-import { RunnableConfig } from "@langchain/core/runnables";
+import {ChatOpenAI} from "@langchain/openai";
+import {END, MessagesAnnotation, START, StateGraph} from "@langchain/langgraph";
+import {AIMessage, BaseMessage, HumanMessage} from "@langchain/core/messages";
+import {RunnableConfig} from "@langchain/core/runnables";
 import {IMessageAdapter} from "@/modules/adapters/interfaces/IMessageAdapter";
 import {IAIService} from "@/modules/ai/interfaces/IAIService";
 import {IMessage} from "@/modules/adapters/interfaces/IMessage";
 import {createLogger} from "@/modules/logger/composables/loggerHelpers";
 import {Logger} from "@/modules/logger/Logger";
-
-
-interface ConstructorParams {
-    messageService: IMessageAdapter;
-    aiService: IAIService;
-}
 
 export class GraphController {
 
@@ -24,11 +18,35 @@ export class GraphController {
 
     private userContexts: Map<string, BaseMessage[]> = new Map();
 
-    constructor({ aiService }: { aiService: IAIService }) {
+    constructor({aiService}: { aiService: IAIService }) {
         this.logger = createLogger("GraphController");
 
         this.aiService = aiService;
         this.graphPromise = this.buildAndCompileGraph();
+    }
+
+    registerAdapter(adapter: IMessageAdapter): void {
+        this.adapters.set(adapter.platform, adapter);
+        adapter.onMessage(this.handleMessage.bind(this));
+    }
+
+    async startAll(): Promise<void> {
+        const startPromises = Array.from(this.adapters.values()).map(adapter =>
+            adapter.start().catch(err =>
+                this.logger.error(`Ошибка запуска ${adapter.platform}:`, err)
+            )
+        );
+        await Promise.all(startPromises);
+    }
+
+    async stopAll(): Promise<void> {
+        this.isShuttingDown = true;
+        const stopPromises = Array.from(this.adapters.values()).map(adapter =>
+            adapter.stop().catch(err =>
+                this.logger.error(`Ошибка остановки ${adapter.platform}:`, err)
+            )
+        );
+        await Promise.all(stopPromises);
     }
 
     private async buildAndCompileGraph() {
@@ -54,7 +72,7 @@ export class GraphController {
                         messages: [response]
                     };
                 } catch (error) {
-                    this.logger.error(`Ошибка в agentNode:`, error);
+                    this.logger.error(`Ошибка в agentNode:`, error as Error);
                     //todo: стилизовать текст и вынести
                     return {
                         messages: [new AIMessage("Извините, у меня произошла техническая ошибка.")]
@@ -67,38 +85,12 @@ export class GraphController {
                 .addEdge(START, "agent")
                 .addEdge("agent", END);
 
-            const app = graph.compile();
-
-            return app;
+            return graph.compile();
 
         } catch (error) {
-            this.logger.error("Ошибка при компиляции графа:", error);
+            this.logger.error("Ошибка при компиляции графа:", error as Error);
             throw error;
         }
-    }
-
-
-    registerAdapter(adapter: IMessageAdapter): void {
-        this.adapters.set(adapter.platform, adapter);
-        adapter.onMessage(this.handleMessage.bind(this));
-    }
-
-    async startAll(): Promise<void> {
-        const startPromises = Array.from(this.adapters.values()).map(adapter =>
-            adapter.start().catch(err =>
-                this.logger.error(`Ошибка запуска ${adapter.platform}:`, err)
-            )
-        );
-        await Promise.all(startPromises);
-    }
-    async stopAll(): Promise<void> {
-        this.isShuttingDown = true;
-        const stopPromises = Array.from(this.adapters.values()).map(adapter =>
-            adapter.stop().catch(err =>
-                this.logger.error(`Ошибка остановки ${adapter.platform}:`, err)
-            )
-        );
-        await Promise.all(stopPromises);
     }
 
     private async handleMessage(message: IMessage): Promise<void> {
@@ -111,7 +103,7 @@ export class GraphController {
 
         } catch (error) {
             this.logger.error(`Ошибка обработки сообщения ${message.platform}: ${message.content}`)
-                //todo: настроить ответ при ошибке
+            //todo: настроить ответ при ошибке
             await this.sendErrorMessage(message, 'Произошла ошибка при обработке сообщения.');
         }
     }
@@ -145,7 +137,7 @@ export class GraphController {
             };
 
             const result = await app.invoke(
-                { messages },
+                {messages},
                 config
             );
 
@@ -187,4 +179,4 @@ export class GraphController {
 
 }
 
-export type { IMessage, IMessageAdapter, IAIService, ConstructorParams };
+export type {IMessage, IMessageAdapter, IAIService};

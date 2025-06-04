@@ -21,17 +21,15 @@ async function main() {
     }
     const aiService: IAIService = new OpenAIService(key);
 
-    const controller = new GraphController({ aiService });
+    const controller = new GraphController({aiService});
 
     controller.registerAdapter(messageService)
-    controller.startAll()
+    await controller.startAll()
     appLogger.info("Приложение закончило инициализацию")
 }
 
 
-
-
 main().catch((error) => {
-    appLogger.error("Глобальная ошибка",error)
+    appLogger.error("Глобальная ошибка", error)
     process.exit(1);
 });

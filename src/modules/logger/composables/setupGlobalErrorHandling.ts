@@ -2,10 +2,9 @@ import {appLogger} from "@/modules/logger/appLogger";
 
 export function setupGlobalErrorHandling(): void {
     process.on('uncaughtException', (error: Error) => {
-        appLogger.error('Uncaught Exception', {
-            fatal: true,
+        appLogger.error('Необработанное исключение uncaughtException', error, {
             pid: process.pid
-        }, error);
+        });
 
         setTimeout(() => {
             process.exit(1);
@@ -13,11 +12,16 @@ export function setupGlobalErrorHandling(): void {
     });
 
     process.on('unhandledRejection', (reason: any, promise: Promise<any>) => {
-        appLogger.error('Unhandled Promise Rejection', {
-            reason: reason?.toString(),
-            promise: promise.toString(),
-            pid: process.pid
-        });
+        appLogger.error('Необработанное исключение unhandledRejection', {
+                message: reason?.toString(),
+                name: promise.toString(),
+            },
+            {
+                pid: process.pid
+            });
+        setTimeout(() => {
+            process.exit(1);
+        }, 1000);
     });
 
     ['SIGTERM', 'SIGINT'].forEach(signal => {
