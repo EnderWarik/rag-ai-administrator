@@ -25,7 +25,6 @@ export class GraphController {
 
 
     private systemPrompt: string;
-    private tools: DynamicStructuredTool[] = [];
     private configManager: AIConfigManager;
 
     private parameterExtractor: ParameterExtractor;
@@ -186,22 +185,7 @@ export class GraphController {
                 throw new Error("API ключ не установлен");
             }
 
-            const tool = new DynamicStructuredTool({
-                name: "connectOperator",
-                description: "Соединить с живым оператором",
-                schema: z.object({
-                    reason: z.string().describe("Причина обращения")
-                }),
-                func: async ({reason}) => {
-                    this.logger.info("🔧 Вызвана функция connectOperator", {reason});
-
-                    this.logger.info("📞 Запрос на соединение с оператором", {reason});
-                    return `Соединяю вас с оператором. Причина: ${reason}. Ожидаемое время ожидания: 2-3 минуты.`;
-                }
-            })
             const tools = Array.from(this.functionTools.values());
-
-
             //todo: продумать смену openai
             const model = new ChatOpenAI({
                 openAIApiKey: apiKey,
@@ -209,7 +193,7 @@ export class GraphController {
                 temperature: modelConfig.temperature,
                 maxTokens: modelConfig.maxTokens,
                 streaming: false,
-            }).bindTools([tool]);
+            }).bindTools(tools);
 
             const agentNode = async (state: typeof MessagesAnnotation.State) => {
                 try {
@@ -245,13 +229,18 @@ export class GraphController {
 
                 const toolMessages = [];
                 for (const toolCall of lastMessage.tool_calls) {
-                    const tool = this.tools.find(t => t.name === toolCall.name);
+                    const tool = Array.from(this.functionTools.values()).find(t => t.name === toolCall.name);
                     if (tool) {
                         this.logger.info(`🛠️ Выполнение инструмента: ${toolCall.name}`, toolCall.args);
                         const result = await tool.invoke(toolCall.args);
+
+                        //todo: выработать единый формат функций
+                        const contentString =
+                            typeof result === "string" ? result : JSON.stringify(result);
+
                         toolMessages.push({
                             tool_call_id: toolCall.id,
-                            content: result,
+                            content: contentString,
                             name: toolCall.name,
                             type: "tool" as const
                         });
