@@ -31,12 +31,12 @@ export class ConsoleAdapter implements IInputMessageAdapter {
 
         this.isRunning = true;
         this.listen();
-        this.logger.info("[start] ConsoleAdapter успешно запущен");
+        this.logger.debug("[start] ConsoleAdapter успешно запущен");
     }
 
     async stop(): Promise<void> {
         if (!this.isRunning) {
-            this.logger.info("[stop] ConsoleAdapter не запущен");
+            this.logger.debug("[stop] ConsoleAdapter не запущен");
             return;
         }
 
@@ -98,7 +98,7 @@ export class ConsoleAdapter implements IInputMessageAdapter {
                 try {
                     await this.messageHandler(unifiedMessage);
                 } catch (error) {
-                    this.logger.error("Ошибка обработки сообщения:", error);
+                    this.logger.error("Ошибка обработки сообщения:", error as Error);
                 }
             }
 

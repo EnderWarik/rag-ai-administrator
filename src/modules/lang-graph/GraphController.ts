@@ -6,9 +6,14 @@ import {IAIConfig} from "@/modules/config/interfaces/IAIConfig";
 import {BaseChatModel} from "@langchain/core/dist/language_models/chat_models";
 import ToolsManager from "@/modules/lang-graph/ToolsManager";
 
+enum AgentNodeEnum {
+    agent = "agent",
+    tools = "tools"
+}
+
 export class GraphController {
     private aiModel: BaseChatModel;
-    private graphPromise: Promise<any> | null = null;
+    private graphPromise: Promise<any>;
     private toolsManager: ToolsManager;
     private config: IAIConfig;
     private logger: Logger;
@@ -26,20 +31,12 @@ export class GraphController {
 
     }
 
-    getGraphPromise(): Promise<any> | null {
+    getGraphPromise(): Promise<any> {
         return this.graphPromise;
     }
 
     private async buildAndCompileGraph() {
         try {
-            const config = this.config;
-            const modelConfig = config.model;
-
-            const apiKey = modelConfig.apiKey || process.env.OPENAI_API_KEY;
-            if (!apiKey) {
-                throw new Error("API ключ не установлен");
-            }
-
             const tools = this.toolsManager.getFunctionTools()
 
             // @ts-ignore
@@ -69,9 +66,12 @@ export class GraphController {
                 }
             };
 
-            // Функция для выполнения инструментов
             const toolNode = async (state: typeof MessagesAnnotation.State) => {
                 const lastMessage = state.messages[state.messages.length - 1];
+
+                if (!(lastMessage instanceof AIMessage)) {
+                    return {messages: []};
+                }
 
                 if (!lastMessage.tool_calls || lastMessage.tool_calls.length === 0) {
                     return {messages: []};
@@ -104,22 +104,26 @@ export class GraphController {
             const shouldContinue = (state: typeof MessagesAnnotation.State) => {
                 const lastMessage = state.messages[state.messages.length - 1];
 
+                if (!(lastMessage instanceof AIMessage)) {
+                    return END;
+                }
+
                 if (lastMessage.tool_calls && lastMessage.tool_calls.length > 0) {
-                    return "tools";
+                    return AgentNodeEnum.tools;
                 }
 
                 return END;
             };
 
             const workflow = new StateGraph(MessagesAnnotation)
-                .addNode("agent", agentNode)
-                .addNode("tools", toolNode)
-                .addEdge(START, "agent")
-                .addConditionalEdges("agent", shouldContinue, {
-                    tools: "tools",
+                .addNode(AgentNodeEnum.agent, agentNode)
+                .addNode(AgentNodeEnum.tools, toolNode)
+                .addEdge(START, AgentNodeEnum.agent)
+                .addConditionalEdges(AgentNodeEnum.agent, shouldContinue, {
+                    [AgentNodeEnum.tools]: AgentNodeEnum.tools,
                     [END]: END,
                 })
-                .addEdge("tools", "agent");
+                .addEdge(AgentNodeEnum.tools, AgentNodeEnum.agent);
 
             return workflow.compile();
 

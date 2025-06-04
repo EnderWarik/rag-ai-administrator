@@ -1,5 +1,5 @@
 import * as dotenv from "dotenv";
-import {GraphController, IInputMessageAdapter} from "@/modules/lang-graph/GraphController";
+import {GraphController} from "@/modules/lang-graph/GraphController";
 import {IAIModel} from "@/modules/ai/interfaces/IAIModel";
 import {OpenAIModel} from "@/modules/ai/OpenAIModel";
 import {appLogger} from "@/modules/logger/appLogger";
@@ -10,11 +10,12 @@ import {AIConfigManager} from "@/modules/config/AIConfigManager";
 import {connectOperator, getCurrentTime} from "@/examples/functions";
 import ToolsManager from "@/modules/lang-graph/ToolsManager";
 import MessageManager from "@/modules/lang-graph/MessageManager";
+import {IInputMessageAdapter} from "@/modules/adapters/interfaces/IInputMessageAdapter";
 
 dotenv.config();
 
 async function main() {
-    appLogger.info("Приложение начало работу");
+    appLogger.debug("Приложение начало работу");
 
     setupGlobalErrorHandling();
 
@@ -28,7 +29,7 @@ async function main() {
     //todo: продумать смену openai
     const aiModel: IAIModel = new OpenAIModel(process.env.OPENAI_API_KEY!, config);
     const model = aiModel.getModel();
-    
+
     const toolsManager = new ToolsManager(config);
     toolsManager.registerFunctionHandlers({
         getCurrentTime,
@@ -49,7 +50,7 @@ async function main() {
     messageManager.registerInputAdapter(messageService);
     await messageManager.startAll();
 
-    appLogger.info("Приложение успешно инициализировано");
+    appLogger.debug("Приложение успешно инициализировано");
 }
 
 main().catch((error) => {
