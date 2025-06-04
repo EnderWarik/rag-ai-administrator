@@ -5,6 +5,7 @@ import {OpenAIService} from "@/modules/ai/OpenAIService";
 import {appLogger} from "@/modules/logger/appLogger";
 import {setupGlobalErrorHandling} from "@/modules/logger/composables/setupGlobalErrorHandling";
 import {ConsoleAdapter} from "@/modules/adapters/ConsoleAdapter";
+import {AIConfigManager} from "@/modules/config/AIConfigManager";
 
 dotenv.config();
 
@@ -13,15 +14,21 @@ async function main() {
 
     setupGlobalErrorHandling()
     const messageService: IMessageAdapter = new ConsoleAdapter();
+    //todo: сделать проверку env
+    const aiService: IAIService = new OpenAIService(process.env.OPENAI_API_KEY!);
 
-    const key = process.env.OPENAI_API_KEY;
-    if (!key) {
-        appLogger.error("OPENAI_API_KEY отсутствует в .env")
-        process.exit(1);
-    }
-    const aiService: IAIService = new OpenAIService(key);
+    const controller = new GraphController(
+        {
+            aiService,
+            configPath: './config/ai-config.yaml'
+        });
 
-    const controller = new GraphController({aiService});
+    //todo: сделать проверку env
+    const configManager = new AIConfigManager(process.env.AI_CONFIG_PATH);
+    configManager.registerFunctionHandler('myCustomFunction', async (params) => {
+        console.log('Вызвана кастомная функция', params);
+        return {success: true, data: 'Custom result'};
+    });
 
     controller.registerAdapter(messageService)
     await controller.startAll()
