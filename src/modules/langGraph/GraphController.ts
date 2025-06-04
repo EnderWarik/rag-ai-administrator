@@ -5,6 +5,9 @@ import { RunnableConfig } from "@langchain/core/runnables";
 import {IMessageService} from "@/modules/message/interfaces/IMessageService";
 import {IAIService} from "@/modules/ai/interfaces/IAIService";
 import {IMessage} from "@/modules/message/interfaces/IMessage";
+import {createLogger} from "@/modules/logger/composables/loggerHelpers";
+import {Logger} from "@/modules/logger/Logger";
+
 
 interface ConstructorParams {
     messageService: IMessageService;
@@ -16,10 +19,12 @@ export class GraphController {
     private aiService: IAIService;
     private graphPromise: Promise<any> | null = null;
     private isShuttingDown = false;
+    private logger: Logger
 
     constructor({ messageService, aiService }: ConstructorParams) {
         this.messageService = messageService;
         this.aiService = aiService;
+        this.logger = createLogger("GraphController");
 
         this.graphPromise = this.buildAndCompileGraph();
 
@@ -30,6 +35,7 @@ export class GraphController {
     private async buildAndCompileGraph() {
         try {
             const apiKey = process.env.OPENAI_API_KEY;
+
             if (!apiKey) {
                 throw new Error("OPENAI_API_KEY не установлен в переменных окружения");
             }
@@ -62,7 +68,6 @@ export class GraphController {
 
             const app = graph.compile();
 
-            console.log("✅ LangGraph успешно скомпилирован");
             return app;
 
         } catch (error) {

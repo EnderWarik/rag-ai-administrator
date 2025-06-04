@@ -1,34 +1,5 @@
-import {appLogger} from "@/modules/logger/appLogger";
 import {LogLevelEnum} from "@/modules/logger/enums/LogLevelEnum";
 import {Logger} from "@/modules/logger/Logger";
-
-export function loggerHelpers(): void {
-    process.on('uncaughtException', (error: Error) => {
-        appLogger.error('Uncaught Exception', {
-            fatal: true,
-            pid: process.pid
-        }, error);
-
-        setTimeout(() => {
-            process.exit(1);
-        }, 1000);
-    });
-
-    process.on('unhandledRejection', (reason: any, promise: Promise<any>) => {
-        appLogger.error('Unhandled Promise Rejection', {
-            reason: reason?.toString(),
-            promise: promise.toString(),
-            pid: process.pid
-        });
-    });
-
-    ['SIGTERM', 'SIGINT'].forEach(signal => {
-        process.on(signal, () => {
-            appLogger.info(`Received ${signal}, starting graceful shutdown`);
-            process.exit(0);
-        });
-    });
-}
 
 function getLogLevelFromEnv(): LogLevelEnum {
     const envLevel = process.env.LOG_LEVEL?.toUpperCase();

@@ -96,6 +96,11 @@ export class Logger {
         const output = level === LogLevelEnum.ERROR ? console.error : console.log;
         output(logLine);
 
+        if (error) {
+            const errorMessage = this.colorize(`  Error: ${error.message}`, this.colors.red);
+            output(errorMessage);
+        }
+
         if (this.config.environment === 'production') {
             output(JSON.stringify(logEntry));
         }
@@ -103,12 +108,12 @@ export class Logger {
         if (error && error.stack) {
             const stackLines = error.stack.split('\n').slice(1); // Убираем первую строку (она дублирует message)
             stackLines.forEach(line => {
-                output(this.colorize(`  ${line}`, this.colors.red));
+                output(this.colorize(`    ${line}`, this.colors.red));
             });
         }
     }
 
-    error(message: string, context: ILogContext = {}, error?: Error): void {
+    error(message: string, error?: Error, context: ILogContext = {},): void {
         this.log(LogLevelEnum.ERROR, message, context, error);
     }
 
