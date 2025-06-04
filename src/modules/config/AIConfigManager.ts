@@ -3,33 +3,28 @@ import {createLogger} from "@/modules/logger/composables/loggerHelpers";
 import * as fs from 'fs';
 import * as path from 'path';
 import * as yaml from 'js-yaml';
-import {DynamicStructuredTool} from "@langchain/core/tools";
-import {z} from "zod";
 import {IAIConfig} from "@/modules/config/interfaces/IAIConfig";
 import {IFunctionConfig} from "@/modules/config/interfaces/IFunctionConfig";
 import {FunctionConditionEnum, IFunctionCondition} from "@/modules/config/interfaces/IFunctionCondition";
+import {
+    DEFAULT_MODEL_CONTEXT_WINDOW,
+    DEFAULT_MODEL_MAX_TOKENS,
+    DEFAULT_MODEL_TEMPERATURE
+} from "@/modules/config/constants";
 
 export class AIConfigManager {
     private logger: Logger;
     private config: IAIConfig;
     private configPath: string;
-    private functionHandlers: Map<string, Function> = new Map();
-    private functionTools: Map<string, DynamicStructuredTool> = new Map();
 
-    constructor(configPath?: string) {
+    constructor(configPath: string) {
         this.logger = createLogger("AIConfigManager");
-        this.configPath = configPath || process.env.AI_CONFIG_PATH || './config/ai-config.yaml';
+        this.configPath = configPath;
         this.config = this.loadConfig();
-        this.initializeFunctionTools();
+
     }
 
-    // Регистрация обработчика функции
-    public registerFunctionHandler(name: string, handler: Function): void {
-        this.functionHandlers.set(name, handler);
-        this.logger.debug(`Зарегистрирован обработчик функции: ${name}`);
-    }
 
-    // Автоматическое определение функций для вызова на основе сообщения
     public async detectFunctionsToCall(message: string, context?: any): Promise<IFunctionConfig[]> {
         if (!this.config.functions) return [];
 
@@ -49,7 +44,6 @@ export class AIConfigManager {
                 }
             }
 
-            // Функция подходит если хотя бы одно условие сработало
             if (matchedConditions > 0) {
                 functionsToCall.push({
                     func,
@@ -58,48 +52,9 @@ export class AIConfigManager {
             }
         }
 
-        // Сортируем по скору и приоритету
-        functionsToCall.sort((a, b) => {
-            if (b.score !== a.score) {
-                return b.score - a.score;
-            }
-            return (a.func.priority || 999) - (b.func.priority || 999);
-        });
-
         return functionsToCall.map(item => item.func);
     }
 
-    // Выполнение функции
-    public async executeFunction(functionName: string, parameters: any): Promise<any> {
-        const funcConfig = this.config.functions?.find(f => f.name === functionName);
-        if (!funcConfig) {
-            throw new Error(`Функция ${functionName} не найдена в конфигурации`);
-        }
-
-        const handler = this.functionHandlers.get(funcConfig.handler || functionName);
-        if (!handler) {
-            this.logger.warn(`Обработчик для функции ${functionName} не найден`);
-            return {
-                error: `Функция ${functionName} не реализована`,
-                mockResponse: true
-            };
-        }
-
-        try {
-            this.logger.info(`Выполнение функции ${functionName}`, {parameters});
-            const result = await handler(parameters);
-            this.logger.info(`Функция ${functionName} выполнена успешно`, {result});
-            return result;
-        } catch (error) {
-            this.logger.error(`Ошибка выполнения функции ${functionName}`, error as Error);
-            throw error;
-        }
-    }
-
-    // Получение LangChain tools для GraphController
-    public getLangChainTools(): DynamicStructuredTool[] {
-        return Array.from(this.functionTools.values());
-    }
 
     // Генерация промпта с описанием функций
     public generateFunctionsPrompt(): string {
@@ -139,12 +94,6 @@ export class AIConfigManager {
         return this.config;
     }
 
-    public updateConfig(updates: Partial<IAIConfig>): void {
-        this.config = {...this.config, ...updates};
-        this.saveConfig();
-        this.initializeFunctionTools(); // Переинициализируем tools
-    }
-
     private loadConfig(): IAIConfig {
         try {
             const configFile = fs.readFileSync(this.configPath, 'utf8');
@@ -174,22 +123,18 @@ export class AIConfigManager {
             throw new Error("Модель должна быть указана в конфигурации");
         }
 
-        // Установка значений по умолчанию
-        config.model.temperature = config.model.temperature ?? 0.7;
-        config.model.maxTokens = config.model.maxTokens ?? 2000;
+        //todo: уточнить по кол-ву токенам
+        config.model.temperature = config.model.temperature ?? DEFAULT_MODEL_TEMPERATURE;
+        config.model.maxTokens = config.model.maxTokens ?? DEFAULT_MODEL_MAX_TOKENS;
 
+        //todo: уточнить по contextWindow
         if (config.instructions) {
-            config.instructions.contextWindow = config.instructions.contextWindow ?? 10;
-            config.instructions.responseFormat = config.instructions.responseFormat ?? 'text';
-        }
-
-        // Сортируем функции по приоритету
-        if (config.functions) {
-            config.functions.sort((a, b) => (a.priority || 999) - (b.priority || 999));
+            config.instructions.contextWindow = config.instructions.contextWindow ?? DEFAULT_MODEL_CONTEXT_WINDOW;
         }
 
         return config;
     }
+
 
     private getDefaultConfig(): IAIConfig {
         return {
@@ -203,80 +148,11 @@ export class AIConfigManager {
             instructions: {
                 role: "assistant",
                 contextWindow: 10,
-                responseFormat: 'text'
             },
             functions: []
         };
     }
 
-    // Инициализация LangChain tools из конфигурации
-    private initializeFunctionTools(): void {
-        if (!this.config.functions) return;
-
-        for (const funcConfig of this.config.functions) {
-            if (!funcConfig.enabled) continue;
-
-            // Создаем Zod схему из параметров функции
-            const schemaFields: Record<string, any> = {};
-
-            for (const param of funcConfig.parameters) {
-                let zodType: any;
-
-                switch (param.type) {
-                    case 'string':
-                        zodType = z.string();
-                        if (param.format === 'phone') {
-                            zodType = zodType.regex(/^\+?[0-9]{10,15}$/);
-                        } else if (param.format === 'email') {
-                            zodType = zodType.email();
-                        }
-                        break;
-                    case 'number':
-                        zodType = z.number();
-                        break;
-                    case 'boolean':
-                        zodType = z.boolean();
-                        break;
-                    case 'array':
-                        zodType = z.array(z.any());
-                        break;
-                    case 'object':
-                        zodType = z.object({});
-                        break;
-                    default:
-                        zodType = z.any();
-                }
-
-                if (param.enum && param.enum.length > 0) {
-                    zodType = z.enum(param.enum as [string, ...string[]]);
-                }
-
-                if (param.default !== undefined) {
-                    zodType = zodType.default(param.default);
-                }
-
-                if (!param.required) {
-                    zodType = zodType.optional();
-                }
-
-                schemaFields[param.name] = zodType;
-            }
-
-            const schema = z.object(schemaFields);
-
-            // Создаем LangChain tool
-            const tool = new DynamicStructuredTool({
-                name: funcConfig.name,
-                description: funcConfig.description,
-                schema: schema,
-                func: async (input) => {
-                    return await this.executeFunction(funcConfig.name, input);
-                }
-            });
-
-            this.functionTools.set(funcConfig.name, tool);
-        }
-    }
 
     // Оценка условия
     private evaluateCondition(message: string, condition: IFunctionCondition, context?: any): number {
@@ -376,17 +252,17 @@ export class AIConfigManager {
 
     private evaluateCustomCondition(message: string, condition: IFunctionCondition, context?: any): boolean {
         // Для кастомных условий можно использовать функции-предикаты
-        const customHandlerName = String(condition.value);
-        const handler = this.functionHandlers.get(`condition_${customHandlerName}`);
-
-        if (handler) {
-            try {
-                return handler(message, context);
-            } catch (error) {
-                this.logger.error(`Ошибка в кастомном условии ${customHandlerName}`, error as Error);
-                return false;
-            }
-        }
+        // const customHandlerName = String(condition.value);
+        // const handler = this.functionHandlers.get(`condition_${customHandlerName}`);
+        //
+        // if (handler) {
+        //     try {
+        //         return handler(message, context);
+        //     } catch (error) {
+        //         this.logger.error(`Ошибка в кастомном условии ${customHandlerName}`, error as Error);
+        //         return false;
+        //     }
+        // }
 
         return false;
     }

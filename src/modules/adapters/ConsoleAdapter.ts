@@ -1,11 +1,11 @@
 import * as readline from "readline";
-import { IMessageAdapter } from "@/modules/adapters/interfaces/IMessageAdapter";
-import { v4 as uuidv4 } from 'uuid';
+import {IInputMessageAdapter} from "@/modules/adapters/interfaces/IInputMessageAdapter";
+import {v4 as uuidv4} from 'uuid';
 import {IMessage} from "@/modules/adapters/interfaces/IMessage";
 import {Logger} from "@/modules/logger/Logger";
 import {createLogger} from "@/modules/logger/composables/loggerHelpers";
 
-export class ConsoleAdapter implements IMessageAdapter {
+export class ConsoleAdapter implements IInputMessageAdapter {
     platform = 'console';
     logger: Logger
     private rl: readline.Interface | null = null;
@@ -48,6 +48,21 @@ export class ConsoleAdapter implements IMessageAdapter {
         }
 
         this.logger.info("[stop] ConsoleAdapter успешно остановлен");
+    }
+
+    async sendMessage(chatId: string, content: string, options?: any): Promise<void> {
+        if (!this.isRunning) {
+            this.logger.info("[sendMessage] Невозможно отправить сообщение, адаптер не запущен");
+            return;
+        }
+
+        const timestamp = new Date().toLocaleTimeString();
+        console.log(`\n\x1b[32m[${timestamp}] Bot>\x1b[0m ${content}`);
+
+    }
+
+    onMessage(handler: (message: IMessage) => Promise<void>): void {
+        this.messageHandler = handler;
     }
 
     private listen(): void {
@@ -98,20 +113,5 @@ export class ConsoleAdapter implements IMessageAdapter {
             }
         });
 
-    }
-
-    async sendMessage(chatId: string, content: string, options?: any): Promise<void> {
-        if (!this.isRunning) {
-            this.logger.info("[sendMessage] Невозможно отправить сообщение, адаптер не запущен");
-            return;
-        }
-
-        const timestamp = new Date().toLocaleTimeString();
-        console.log(`\n\x1b[32m[${timestamp}] Bot>\x1b[0m ${content}`);
-
-    }
-
-    onMessage(handler: (message: IMessage) => Promise<void>): void {
-        this.messageHandler = handler;
     }
 }

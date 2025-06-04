@@ -3,7 +3,7 @@ export interface IFunctionParameter {
     type: FunctionType
     description: string;
     required: boolean;
-    enum?: any[];
+    enum?: string[];
     default?: any;
     format?: string; // Например, 'phone', 'email', 'date'
 }

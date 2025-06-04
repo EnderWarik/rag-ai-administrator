@@ -6,8 +6,6 @@ export interface IFunctionConfig {
     description: string;
     parameters: IFunctionParameter[];
     enabled: boolean;
-    handler?: string;
     conditions?: IFunctionCondition[];
     examples?: string[];
-    priority?: number; // Приоритет вызова функции (чем меньше, тем выше)
 }

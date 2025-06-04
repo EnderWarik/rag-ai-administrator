@@ -10,4 +10,4 @@ export interface IModelConfig {
     apiKey?: string;
 }
 
-export type IModelProviderType = 'openai' | 'anthropic' | 'google'
+export type IModelProviderType = 'openai'
