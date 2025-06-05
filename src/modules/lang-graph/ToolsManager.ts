@@ -35,9 +35,9 @@ export default class ToolsManager {
         }
 
         try {
-            this.logger.info(`Выполнение функции ${functionName}`, {parameters});
+            this.logger.debug(`Выполнение функции ${functionName}`, {parameters});
             const result = await handler(parameters);
-            this.logger.info(`Функция ${functionName} выполнена успешно`, {result});
+            this.logger.debug(`Функция ${functionName} выполнена успешно`, {result});
             return result;
         } catch (error) {
             this.logger.error(`Ошибка выполнения функции ${functionName}`, error as Error);

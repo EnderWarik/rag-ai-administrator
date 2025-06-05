@@ -7,6 +7,7 @@ import {BaseChatModel} from "@langchain/core/dist/language_models/chat_models";
 import ToolsManager from "@/modules/lang-graph/ToolsManager";
 import PromptGenerator from "@/modules/lang-graph/PromptGenerator";
 
+
 enum AgentNodeEnum {
     agent = "agent",
     tools = "tools"
@@ -53,12 +54,11 @@ export class GraphController {
                 try {
                     const messages = [...state.messages];
 
-                    // Добавляем системный промпт если его еще нет
                     if (messages.length === 0 || !(messages[0] instanceof SystemMessage)) {
                         messages.unshift(new SystemMessage(this.baseSystemPrompt));
                     }
 
-                    this.logger.debug("🤖 Отправка сообщений в модель", {
+                    this.logger.debug("Отправка сообщений в модель", {
                         messageCount: messages.length,
                         lastMessage: messages[messages.length - 1].content
                     });
@@ -66,7 +66,7 @@ export class GraphController {
                     const response = await model.invoke(messages);
                     return {messages: [response]};
                 } catch (error) {
-                    this.logger.error("❌ Ошибка в agentNode", error as Error);
+                    this.logger.error("Ошибка в agentNode", error as Error);
                     return {
                         messages: [new AIMessage("Извините, произошла ошибка при обработке запроса.")]
                     };
@@ -89,7 +89,7 @@ export class GraphController {
                 for (const toolCall of lastMessage.tool_calls) {
                     const tool = tools.find(t => t.name === toolCall.name);
                     if (tool) {
-                        this.logger.info(`🛠️ Выполнение инструмента: ${toolCall.name}`, toolCall.args);
+                        this.logger.info(`Выполнение инструмента: ${toolCall.name}`, toolCall.args);
                         const result = await tool.invoke(toolCall.args);
 
                         //todo: выработать единый формат функций

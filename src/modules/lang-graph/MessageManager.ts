@@ -4,6 +4,8 @@ import {AIMessage, BaseMessage, HumanMessage} from "@langchain/core/messages";
 import {RunnableConfig} from "@langchain/core/runnables";
 import {Logger} from "@/modules/logger/Logger";
 import {createLogger} from "@/modules/logger/composables/loggerHelpers";
+import {traceable} from "langsmith/traceable";
+import * as process from "node:process";
 
 
 export default class MessageManager {
@@ -18,6 +20,59 @@ export default class MessageManager {
         this.graphPromise = graphPromise
     }
 
+    async _processWithAI(message: IMessage): Promise<string | void> {
+        if (!this.graphPromise) {
+            await this.sendErrorMessage(message, 'AI сервис не инициализирован');
+            return;
+        }
+
+        try {
+            const app = await this.graphPromise;
+
+            const contextKey = `${message.platform}:${message.userId}`;
+            let messages = this.userContexts.get(contextKey) || [];
+
+            const humanMessage = new HumanMessage({
+                content: message.content,
+            });
+            messages.push(humanMessage);
+
+            // Ограничиваем контекст
+            if (messages.length > 10) {
+                messages = messages.slice(-10);
+            }
+
+            const config: RunnableConfig = {
+                configurable: {
+                    thread_id: contextKey,
+                },
+            };
+
+            this.logger.debug("Запуск графа обработки");
+
+            const result = await app.invoke({messages}, config);
+
+            const responseMessages = result.messages;
+            if (responseMessages && responseMessages.length > 0) {
+                const lastMessage = responseMessages[responseMessages.length - 1];
+
+                if (lastMessage instanceof AIMessage) {
+                    messages.push(lastMessage);
+                    this.userContexts.set(contextKey, messages);
+
+                    const responseText = lastMessage.content as string;
+                    this.logger.debug("Ответ AI", {response: responseText.substring(0, 100) + '...'});
+
+                    await this.sendMessage(message, responseText);
+                    return responseText;
+                }
+            }
+
+        } catch (error) {
+            this.logger.error("Ошибка при обращении к AI сервису", error as Error);
+            await this.sendErrorMessage(message, 'Ошибка при обращении к AI сервису');
+        }
+    }
 
     async startAll(): Promise<void> {
         const startPromises = Array.from(this.inputAdapters.values()).map(adapter =>
@@ -43,72 +98,58 @@ export default class MessageManager {
         adapter.onMessage(this.handleMessage.bind(this));
     }
 
+    private createInvokeTracing(message: IMessage) {
+        return traceable(
+            async (message: IMessage) => {
+                return await this._processWithAI(message);
+            },
+
+            {
+                name: "langgraph_invoke",
+                project_name: process.env.LANGSMITH_PROJECT,
+                tags: [
+                    "langgraph",
+                    message.platform,
+                    `user-${message.userId}`,
+                    message.content.length > 100 ? "long-message" : "short-message",
+
+                ],
+                metadata: {
+                    thread_id: message.userId,
+                    user_id: message.userId,
+                    platform: message.platform,
+                    chat_id: message.chatId,
+                    message_length: message.content.length,
+                    word_count: message.content.split(" ").length,
+                    has_question: message.content.includes("?"),
+
+                    context_size: this.userContexts.get(`${message.platform}:${message.userId}`)?.length || 0,
+                    is_new_session: !this.userContexts.has(`${message.platform}:${message.userId}`),
+
+                    timestamp: new Date().toISOString(),
+
+                    service: "langgraph",
+                    version: "1.0.0"
+                }
+            }
+        );
+    }
 
     private async handleMessage(message: IMessage): Promise<void> {
         if (this.isShuttingDown) return;
 
         try {
-            this.logger.info(`📨 Новое сообщение от ${message.userId}`, {
+            this.logger.debug(`Новое сообщение от ${message.userId}`, {
                 platform: message.platform,
                 content: message.content
             });
 
-            await this.processWithAI(message);
+
+            const invokeWithTracing = this.createInvokeTracing(message);
+            await invokeWithTracing(message);
         } catch (error) {
-            this.logger.error("❌ Ошибка обработки сообщения", error as Error);
+            this.logger.error("Ошибка обработки сообщения", error as Error);
             await this.sendErrorMessage(message, 'Произошла ошибка при обработке сообщения.');
-        }
-    }
-
-    private async processWithAI(message: IMessage): Promise<void> {
-        if (!this.graphPromise) {
-            await this.sendErrorMessage(message, 'AI сервис не инициализирован');
-            return;
-        }
-
-        try {
-            const app = await this.graphPromise;
-
-            const contextKey = `${message.platform}:${message.userId}`;
-            let messages = this.userContexts.get(contextKey) || [];
-
-            const humanMessage = new HumanMessage({
-                content: message.content,
-            });
-            messages.push(humanMessage);
-
-            // Ограничиваем контекст
-            if (messages.length > 10) {
-                messages = messages.slice(-10);
-            }
-
-            const config: RunnableConfig = {
-                configurable: {
-                    thread_id: contextKey,
-                }
-            };
-
-            this.logger.debug("🚀 Запуск графа обработки");
-            const result = await app.invoke({messages}, config);
-
-            const responseMessages = result.messages;
-            if (responseMessages && responseMessages.length > 0) {
-                const lastMessage = responseMessages[responseMessages.length - 1];
-
-                if (lastMessage instanceof AIMessage) {
-                    messages.push(lastMessage);
-                    this.userContexts.set(contextKey, messages);
-
-                    const responseText = lastMessage.content as string;
-                    this.logger.info("🤖 Ответ AI", {response: responseText.substring(0, 100) + '...'});
-
-                    await this.sendMessage(message, responseText);
-                }
-            }
-
-        } catch (error) {
-            this.logger.error("❌ Ошибка при обращении к AI сервису", error as Error);
-            await this.sendErrorMessage(message, 'Ошибка при обращении к AI сервису');
         }
     }
 
@@ -116,7 +157,7 @@ export default class MessageManager {
         const adapter = this.inputAdapters.get(originalMessage.platform);
 
         if (!adapter) {
-            this.logger.error(`❌ Не найден адаптер для ${originalMessage.platform}`);
+            this.logger.error(` Не найден адаптер для ${originalMessage.platform}`);
             return;
         }
 
@@ -124,7 +165,7 @@ export default class MessageManager {
     }
 
     private async sendErrorMessage(originalMessage: IMessage, error: string): Promise<void> {
-        await this.sendMessage(originalMessage, `❌ ${error}`);
+        await this.sendMessage(originalMessage, `${error}`);
     }
 
 }

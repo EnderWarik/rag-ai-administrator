@@ -16,6 +16,7 @@
   "devDependencies": {
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^22.15.29",
+    "langsmith": "^0.3.30",
     "ts-node": "^10.9.2",
     "ts-node-dev": "^2.0.0",
     "typescript": "^5.8.3",
@@ -28,7 +29,6 @@
     "@langchain/langgraph": "^0.3.0",
     "@langchain/openai": "^0.5.11",
     "dotenv": "^16.5.0",
-    "langchain": "^0.3.27",
-    "langsmith": "^0.3.30"
+    "langchain": "^0.3.27"
   }
 }
