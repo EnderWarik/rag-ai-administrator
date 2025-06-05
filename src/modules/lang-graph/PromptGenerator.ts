@@ -3,13 +3,17 @@ import {IAIConfig} from "@/modules/config/interfaces/IAIConfig";
 
 export default class PromptGenerator {
     private config: IAIConfig;
+    private modelPrompt: string | null = null;
 
-    constructor(config: IAIConfig) {
+    constructor(config: IAIConfig, modelPrompt?: string) {
         this.config = config;
+        if (modelPrompt) this.modelPrompt = modelPrompt;
     }
 
 
     public generateEnhancedSystemPrompt(): string {
+        if (this.modelPrompt) return this.modelPrompt
+
         let enhancedPrompt = this.config.systemPrompt || '';
 
         if (!this.config.functions || this.config.functions.length === 0) {

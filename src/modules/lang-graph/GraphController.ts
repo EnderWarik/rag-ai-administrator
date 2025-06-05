@@ -20,15 +20,14 @@ export class GraphController {
     private logger: Logger;
     private baseSystemPrompt: string
 
-    constructor({aiModel, config, toolsManager}: {
+    constructor({aiModel, config, toolsManager, promptGenerator}: {
         aiModel: BaseChatModel,
         config: IAIConfig,
         toolsManager: ToolsManager
+        promptGenerator: PromptGenerator
     }) {
         this.logger = createLogger("GraphController");
         this.aiModel = aiModel;
-
-        const promptGenerator = new PromptGenerator(config)
         this.baseSystemPrompt = promptGenerator.generateEnhancedSystemPrompt();
         this.logger.debug(this.baseSystemPrompt)
 

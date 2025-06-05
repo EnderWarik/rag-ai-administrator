@@ -11,6 +11,7 @@ import {connectOperator, getCurrentTime} from "@/examples/functions";
 import ToolsManager from "@/modules/lang-graph/ToolsManager";
 import MessageManager from "@/modules/lang-graph/MessageManager";
 import {IInputMessageAdapter} from "@/modules/adapters/interfaces/IInputMessageAdapter";
+import PromptGenerator from "@/modules/lang-graph/PromptGenerator";
 
 dotenv.config();
 
@@ -37,10 +38,12 @@ async function main() {
     });
 
 
+    const promptGenerator = new PromptGenerator(config, process.env.MODEL_PROMPT!)
     const controller = new GraphController({
         aiModel: model,
         config,
-        toolsManager
+        toolsManager,
+        promptGenerator
     });
 
 
