@@ -14,16 +14,19 @@ import {IInputMessageAdapter} from "@/modules/adapters/interfaces/IInputMessageA
 import PromptGenerator from "@/modules/lang-graph/PromptGenerator";
 import {MemoryExtractor} from "@/modules/memory/MemoryExtractor";
 import {createMemoryConfig} from "@/modules/memory/config/memoryConfig";
-import {QdrantMemoryStorage} from "@/modules/memory/VectorMemoryStorage";
 import {MemoryManager} from "@/modules/memory/MemoryManager";
 import {ShortTermMemory} from "@/modules/memory/ShortTermMemory";
+import {ConversationRepository} from "@/modules/db/repositories/ConversationRepository";
+import {AppDataSource} from "@/modules/db/AppDataSource";
+import {QdrantMemoryStorage} from "@/modules/memory/QdrantMemoryStorage";
 
+//todo: выпилить vite
 dotenv.config();
 
 async function main() {
     //todo: разделить модули на программные и внешние
     appLogger.debug("Приложение начало работу");
-
+    await AppDataSource.initialize();
     setupGlobalErrorHandling();
 
     validateEnvKeys(["OPENAI_API_KEY", "AI_CONFIG_PATH"]);
@@ -47,16 +50,16 @@ async function main() {
     const memoryConfig = createMemoryConfig();
 
 
+    const repository = new ConversationRepository()
     // Краткосрочная память (SQLite)
-    const shortTermMemory = new ShortTermMemory(memoryConfig.shortTerm.dbPath);
+    const shortTermMemory = new ShortTermMemory(repository);
 
-    // Долгосрочная память (векторная БД)
-    const longTermStorage = new QdrantMemoryStorage(
+    const qdrantMemoryStorage = new QdrantMemoryStorage(
         process.env.OPENAI_API_KEY!,
-        memoryConfig.longTerm.vectorDbUrl,
-        memoryConfig.longTerm.vectorDbApiKey,
-        memoryConfig.longTerm.embeddingModel
+        process.env.QDRANT_URL!,
+        process.env.QDRANT_API_KEY
     );
+
 
     // } else if (memoryConfig.longTerm.enabled) {
     //     longTermStorage = new VectorMemoryStorage(
@@ -71,7 +74,7 @@ async function main() {
     const memoryManager = new MemoryManager(
         memoryConfig,
         memoryExtractor,
-        longTermStorage,
+        qdrantMemoryStorage,
         shortTermMemory,
         model
     );

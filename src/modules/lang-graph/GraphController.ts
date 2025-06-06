@@ -128,6 +128,7 @@ export class GraphController {
             // Узел внедрения контекста памяти
             const memoryInjectionNode = async (state: EnhancedState) => {
                 try {
+                    this.logger.debug("memoryInjectionNode вход", state);
                     const context = await this.memoryManager.getContextForPrompt(
                         state.userId,
                         state.platform
@@ -149,7 +150,8 @@ export class GraphController {
                     this.logger.debug("Контекст памяти подготовлен", {
                         userId: state.userId,
                         hasSummary: !!context.summary,
-                        memoriesCount: context.relevantMemories.length
+                        memoriesCount: context.relevantMemories.length,
+                        memoryContext
                     });
 
                     return {memoryContext};

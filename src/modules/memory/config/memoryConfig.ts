@@ -3,7 +3,7 @@ import {IMemoryConfig} from '../interfaces/IMemoryConfig';
 export const createMemoryConfig = (): IMemoryConfig => ({
     shortTerm: {
         maxMessages: 100,
-        summaryTrigger: 20, // Создавать summary после 20 сообщений
+        summaryTrigger: 5, // Создавать summary после 20 сообщений
         dbPath: process.env.MEMORY_DB_PATH || './data/memory.db'
     },
     longTerm: {

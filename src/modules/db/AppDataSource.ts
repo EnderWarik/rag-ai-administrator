@@ -1,8 +1,6 @@
-import 'reflect-metadata';
 import {DataSource} from 'typeorm';
 import {Conversation} from "@/modules/db/entities/Conversation";
 import {Summary} from "@/modules/db/entities/Summary";
-
 import * as dotenv from "dotenv";
 
 dotenv.config();

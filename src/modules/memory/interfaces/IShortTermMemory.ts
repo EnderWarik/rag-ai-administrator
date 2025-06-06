@@ -1,5 +1,7 @@
+import {BaseMessage} from "@langchain/core/messages";
+
 export interface IShortTermMemory {
-    saveConversation(userId: string, platform: string, messages: any[]): Promise<void>;
+    saveConversation(userId: string, platform: string, messages: BaseMessage[]): Promise<void>;
 
     getConversation(userId: string, platform: string, limit?: number): Promise<any[]>;
 

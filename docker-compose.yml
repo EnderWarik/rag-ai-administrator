@@ -21,24 +21,30 @@ services:
       timeout: 5s
       retries: 5
 
-#
-#  # Qdrant векторная база (опционально)
-#  qdrant:
-#    image: qdrant/qdrant:latest
-#    container_name: ai-companion-qdrant
-#    restart: unless-stopped
-#    ports:
-#      - "${QDRANT_PORT:-6333}:6333"
-#      - "${QDRANT_GRPC_PORT:-6334}:6334"
-#    volumes:
-#      - qdrant_data:/qdrant/storage
-#    networks:
-#      - ai-companion-network
-#    profiles:
-#      - vector
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: ai-companion-qdrant
+    restart: unless-stopped
+    ports:
+      - "${QDRANT_PORT:-6333}:6333"
+      - "${QDRANT_GRPC_PORT:-6334}:6334"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    networks:
+      - ai-companion-network
+    environment:
+      - QDRANT__SERVICE__HTTP_PORT=6333
+      - QDRANT__SERVICE__GRPC_PORT=6334
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:6333/health" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
 
 volumes:
   postgres_data:
+    driver: local
+  qdrant_data:
     driver: local
 
 networks:
