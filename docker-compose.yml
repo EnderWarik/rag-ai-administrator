@@ -1,0 +1,47 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: ai-companion-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF-8 --locale=ru_RU.UTF-8"
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - ai-companion-network
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+#
+#  # Qdrant векторная база (опционально)
+#  qdrant:
+#    image: qdrant/qdrant:latest
+#    container_name: ai-companion-qdrant
+#    restart: unless-stopped
+#    ports:
+#      - "${QDRANT_PORT:-6333}:6333"
+#      - "${QDRANT_GRPC_PORT:-6334}:6334"
+#    volumes:
+#      - qdrant_data:/qdrant/storage
+#    networks:
+#      - ai-companion-network
+#    profiles:
+#      - vector
+
+volumes:
+  postgres_data:
+    driver: local
+
+networks:
+  ai-companion-network:
+    driver: bridge

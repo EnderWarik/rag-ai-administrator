@@ -7,7 +7,8 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "dev": "vite-node src/app.ts",
-    "dev-example": "vite-node src/examples/app.ts"
+    "dev-example": "vite-node src/examples/app.ts",
+    "typeorm-migration": "ts-node -r tsconfig-paths/register ./node_modules/typeorm/cli"
   },
   "keywords": [],
   "author": "",
@@ -29,6 +30,9 @@
     "@langchain/langgraph": "^0.3.0",
     "@langchain/openai": "^0.5.11",
     "dotenv": "^16.5.0",
-    "langchain": "^0.3.27"
+    "langchain": "^0.3.27",
+    "pg": "^8.16.0",
+    "reflect-metadata": "^0.2.2",
+    "typeorm": "^0.3.24"
   }
 }
