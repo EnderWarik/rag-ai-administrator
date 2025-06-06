@@ -144,9 +144,10 @@ export default class MessageManager {
                 content: message.content
             });
 
-
             const invokeWithTracing = this.createInvokeTracing(message);
             await invokeWithTracing(message);
+
+
         } catch (error) {
             this.logger.error("Ошибка обработки сообщения", error as Error);
             await this.sendErrorMessage(message, 'Произошла ошибка при обработке сообщения.');

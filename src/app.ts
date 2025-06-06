@@ -12,10 +12,15 @@ import ToolsManager from "@/modules/lang-graph/ToolsManager";
 import MessageManager from "@/modules/lang-graph/MessageManager";
 import {IInputMessageAdapter} from "@/modules/adapters/interfaces/IInputMessageAdapter";
 import PromptGenerator from "@/modules/lang-graph/PromptGenerator";
+import {MemoryExtractor} from "@/modules/memory/MemoryExtractor";
+import {createMemoryConfig} from "@/modules/memory/config/memoryConfig";
+import {QdrantMemoryStorage, VectorMemoryStorage} from "@/modules/memory/VectorMemoryStorage";
+import {MemoryManager} from "@/modules/memory/MemoryManager";
 
 dotenv.config();
 
 async function main() {
+    //todo: разделить модули на программные и внешние
     appLogger.debug("Приложение начало работу");
 
     setupGlobalErrorHandling();
@@ -28,6 +33,7 @@ async function main() {
     const messageService: IInputMessageAdapter = new ConsoleAdapter();
 
     //todo: продумать смену openai
+    //todo: продумать 1 чат = 1 клиент
     const aiModel: IAIModel = new OpenAIModel(process.env.OPENAI_API_KEY!, config);
     const model = aiModel.getModel();
 
@@ -37,6 +43,38 @@ async function main() {
         connectOperator
     });
 
+    const memoryConfig = createMemoryConfig();
+
+
+    // Краткосрочная память (SQLite)
+    // const shortTermMemory = new ShortTermMemory(memoryConfig.shortTerm.dbPath);
+
+    // Долгосрочная память (векторная БД)
+    let longTermStorage;
+    if (memoryConfig.longTerm.enabled && memoryConfig.longTerm.vectorDbUrl) {
+        longTermStorage = new QdrantMemoryStorage(
+            process.env.OPENAI_API_KEY!,
+            memoryConfig.longTerm.vectorDbUrl,
+            memoryConfig.longTerm.vectorDbApiKey,
+            memoryConfig.longTerm.embeddingModel
+        );
+    } else if (memoryConfig.longTerm.enabled) {
+        longTermStorage = new VectorMemoryStorage(
+            process.env.OPENAI_API_KEY!,
+            memoryConfig.longTerm.embeddingModel
+        );
+    }
+
+    const aiModelMemory: IAIModel = new OpenAIModel(process.env.OPENAI_API_KEY!, config);
+    const memoryExtractor = new MemoryExtractor(aiModelMemory.getModel());
+
+    const memoryManager = new MemoryManager(
+        memoryConfig,
+        memoryExtractor,
+        longTermStorage,
+        shortTermMemory,
+        model
+    );
 
     const promptGenerator = new PromptGenerator(config, process.env.MODEL_PROMPT!)
     const controller = new GraphController({
@@ -48,7 +86,7 @@ async function main() {
 
 
     const graph = controller.getGraphPromise()
-    const messageManager = new MessageManager(graph);
+    const messageManager = new MessageManager(graph, memoryExtractor);
 
     messageManager.registerInputAdapter(messageService);
     await messageManager.startAll();

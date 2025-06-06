@@ -1,0 +1,96 @@
+import {IMemoryExtractor} from './interfaces/IMemoryExtractor';
+import {IMemoryData} from './interfaces/IMemoryData';
+import {BaseChatModel} from '@langchain/core/dist/language_models/chat_models';
+import {HumanMessage, SystemMessage} from '@langchain/core/messages';
+import {createLogger} from '@/modules/logger/composables/loggerHelpers';
+import {Logger} from '@/modules/logger/Logger';
+
+export class MemoryExtractor implements IMemoryExtractor {
+    private logger: Logger;
+    private model: BaseChatModel;
+
+    constructor(model: BaseChatModel) {
+        this.logger = createLogger('MemoryExtractor');
+        this.model = model;
+    }
+
+    async extractMemories(
+        messages: string[],
+        userId: string,
+        platform: string
+    ): Promise<IMemoryData[]> {
+        try {
+            const conversationText = messages.join('\n');
+
+            //todo: вынести в настройки
+            const systemPrompt = `Ты - эксперт по извлечению ключевой информации из разговоров.
+            
+Твоя задача - найти и извлечь важные факты о пользователе из разговора.
+
+ИЗВЛЕКАЙ ТОЛЬКО:
+- Личную информацию (имя, возраст, профессия, хобби)
+- Предпочтения (любимые услуги, время записи, мастера)
+- Важные события (дни рождения, особые случаи)
+- Контактную информацию
+- Жалобы или особые требования
+- Медицинские ограничения или аллергии
+
+НЕ ИЗВЛЕКАЙ:
+- Обычные вопросы о ценах или услугах
+- Общие фразы вежливости
+- Технические сообщения
+
+Формат ответа: JSON массив объектов с полями:
+{
+  "fact": "конкретный факт о пользователе",
+  "category": "personal|preferences|events|contact|complaints|medical",
+  "importance": 1-10,
+  "context": "контекст, в котором это было упомянуто"
+}
+
+Если важных фактов нет, верни пустой массив [].`;
+
+            const response = await this.model.invoke([
+                new SystemMessage(systemPrompt),
+                new HumanMessage(`Разговор:\n${conversationText}`)
+            ]);
+
+            const content = response.content as string;
+
+            try {
+                const extractedFacts = JSON.parse(content);
+
+                if (!Array.isArray(extractedFacts)) {
+                    this.logger.warn('Memory extraction returned non-array result');
+                    return [];
+                }
+                console.log(extractedFacts)
+                //todo: вынести в настройки числа
+                const memories: IMemoryData[] = extractedFacts
+                    .filter(fact => fact.importance >= 5)
+                    .map(fact => ({
+                        userId,
+                        platform,
+                        content: fact.fact,
+                        extractedAt: new Date(),
+                        metadata: {
+                            category: fact.category,
+                            importance: fact.importance,
+                            context: fact.context
+                        }
+                    }));
+
+                this.logger.info(`Извлечено ${memories.length} воспоминаний для пользователя ${userId}`);
+                return memories;
+
+            } catch (parseError) {
+                this.logger.error('Ошибка парсинга ответа извлечения памяти', parseError as Error);
+                return [];
+            }
+
+        } catch (error) {
+            this.logger.error('Ошибка извлечения воспоминаний', error as Error);
+            return [];
+        }
+    }
+}
