@@ -3,7 +3,7 @@ postresql
 qdrant
 
 to create first migration or after change model
-npm run typeorm migration:generate -- src/migrations/InitialSchema -d src/modules/db/AppDataSource.ts
+npm run typeorm migration:generate -- src/modules/db/migrations/InitialSchema -d src/modules/db/AppDataSource.ts
 
 принять миграцию
 npm run typeorm migration:run -- -d src/modules/db/AppDataSource.ts
