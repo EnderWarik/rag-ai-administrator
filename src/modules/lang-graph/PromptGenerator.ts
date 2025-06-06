@@ -1,13 +1,17 @@
 import {IFunctionConfig} from "@/modules/config/interfaces/IFunctionConfig";
 import {IAIConfig} from "@/modules/config/interfaces/IAIConfig";
+import {Logger} from "@/modules/logger/Logger";
+import {createLogger} from "@/modules/logger/composables/loggerHelpers";
 
 export default class PromptGenerator {
     private config: IAIConfig;
     private modelPrompt: string | null = null;
+    private logger: Logger
 
     constructor(config: IAIConfig, modelPrompt?: string) {
         this.config = config;
         if (modelPrompt) this.modelPrompt = modelPrompt;
+        this.logger = createLogger("AIConfigManager");
     }
 
 
@@ -30,6 +34,8 @@ export default class PromptGenerator {
         }
 
         enhancedPrompt += this.generateFunctionUsageRules();
+
+        this.logger.debug(enhancedPrompt)
 
         return enhancedPrompt;
     }

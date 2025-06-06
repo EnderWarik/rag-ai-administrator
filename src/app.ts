@@ -14,8 +14,9 @@ import {IInputMessageAdapter} from "@/modules/adapters/interfaces/IInputMessageA
 import PromptGenerator from "@/modules/lang-graph/PromptGenerator";
 import {MemoryExtractor} from "@/modules/memory/MemoryExtractor";
 import {createMemoryConfig} from "@/modules/memory/config/memoryConfig";
-import {QdrantMemoryStorage, VectorMemoryStorage} from "@/modules/memory/VectorMemoryStorage";
+import {QdrantMemoryStorage} from "@/modules/memory/VectorMemoryStorage";
 import {MemoryManager} from "@/modules/memory/MemoryManager";
+import {ShortTermMemory} from "@/modules/memory/ShortTermMemory";
 
 dotenv.config();
 
@@ -47,23 +48,22 @@ async function main() {
 
 
     // Краткосрочная память (SQLite)
-    // const shortTermMemory = new ShortTermMemory(memoryConfig.shortTerm.dbPath);
+    const shortTermMemory = new ShortTermMemory(memoryConfig.shortTerm.dbPath);
 
     // Долгосрочная память (векторная БД)
-    let longTermStorage;
-    if (memoryConfig.longTerm.enabled && memoryConfig.longTerm.vectorDbUrl) {
-        longTermStorage = new QdrantMemoryStorage(
-            process.env.OPENAI_API_KEY!,
-            memoryConfig.longTerm.vectorDbUrl,
-            memoryConfig.longTerm.vectorDbApiKey,
-            memoryConfig.longTerm.embeddingModel
-        );
-    } else if (memoryConfig.longTerm.enabled) {
-        longTermStorage = new VectorMemoryStorage(
-            process.env.OPENAI_API_KEY!,
-            memoryConfig.longTerm.embeddingModel
-        );
-    }
+    const longTermStorage = new QdrantMemoryStorage(
+        process.env.OPENAI_API_KEY!,
+        memoryConfig.longTerm.vectorDbUrl,
+        memoryConfig.longTerm.vectorDbApiKey,
+        memoryConfig.longTerm.embeddingModel
+    );
+
+    // } else if (memoryConfig.longTerm.enabled) {
+    //     longTermStorage = new VectorMemoryStorage(
+    //         process.env.OPENAI_API_KEY!,
+    //         memoryConfig.longTerm.embeddingModel
+    //     );
+    // }
 
     const aiModelMemory: IAIModel = new OpenAIModel(process.env.OPENAI_API_KEY!, config);
     const memoryExtractor = new MemoryExtractor(aiModelMemory.getModel());
@@ -81,12 +81,14 @@ async function main() {
         aiModel: model,
         config,
         toolsManager,
-        promptGenerator
+        promptGenerator,
+        memoryManager,
+        memoryConfig
     });
 
 
     const graph = controller.getGraphPromise()
-    const messageManager = new MessageManager(graph, memoryExtractor);
+    const messageManager = new MessageManager(graph);
 
     messageManager.registerInputAdapter(messageService);
     await messageManager.startAll();

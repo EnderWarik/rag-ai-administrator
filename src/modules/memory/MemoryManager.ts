@@ -44,24 +44,22 @@ export class MemoryManager {
         const userKey = `${platform}:${userId}`;
 
         try {
-            // 1. Сохраняем сообщения в краткосрочную память
             await this.shortTermStorage.saveConversation(userId, platform, messages);
 
-            // 2. Получаем все сообщения пользователя
             const allMessages = await this.shortTermStorage.getConversation(
                 userId,
                 platform,
                 this.config.shortTerm.maxMessages
             );
 
-            // 3. Проверяем, нужно ли создать/обновить summary
             let summary: string | undefined;
+
+            // console.log(this.config.summary.enabled && allMessages.length >= this.config.shortTerm.summaryTrigger)
             if (this.config.summary.enabled &&
                 allMessages.length >= this.config.shortTerm.summaryTrigger) {
                 summary = await this.generateSummary(userId, platform, allMessages);
                 await this.shortTermStorage.updateSummary(userId, platform, summary);
 
-                // Очищаем старые сообщения, оставляя только последние
                 await this.shortTermStorage.clearOldMessages(
                     userId,
                     platform,

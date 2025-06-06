@@ -1,3 +1,7 @@
+использую typeORM
+postresql
+qdrant
+
 OPENAI_API_KEY=
 LOG_LEVEL=DEBUG
 NODE_ENV=development

@@ -14,7 +14,7 @@ export class VectorMemoryStorage implements IMemoryStorage {
         this.logger = createLogger('VectorMemoryStorage');
         this.embeddings = new OpenAIEmbeddings({
             openAIApiKey: apiKey,
-            modelName: model,
+            model: model,
         });
     }
 
@@ -155,7 +155,7 @@ export class QdrantMemoryStorage implements IMemoryStorage {
         this.qdrantApiKey = qdrantApiKey;
         this.embeddings = new OpenAIEmbeddings({
             openAIApiKey: apiKey,
-            modelName: embeddingModel,
+            model: embeddingModel,
         });
     }
 

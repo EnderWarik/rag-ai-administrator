@@ -1,21 +1,22 @@
+// src/modules/lang-graph/EnhancedMessageManager.ts
 import {IInputMessageAdapter} from "@/modules/adapters/interfaces/IInputMessageAdapter";
 import {IMessage} from "@/modules/adapters/interfaces/IMessage";
-import {AIMessage, BaseMessage, HumanMessage} from "@langchain/core/messages";
+import {AIMessage, HumanMessage} from "@langchain/core/messages";
 import {RunnableConfig} from "@langchain/core/runnables";
 import {Logger} from "@/modules/logger/Logger";
 import {createLogger} from "@/modules/logger/composables/loggerHelpers";
 import {traceable} from "langsmith/traceable";
 import * as process from "node:process";
+import {CompiledStateGraph} from "@langchain/langgraph";
 
 
 export default class MessageManager {
-    graphPromise: Promise<any> | null = null;
+    graphPromise: Promise<CompiledStateGraph<any, any, any, any, any, any>>;
     private inputAdapters: Map<string, IInputMessageAdapter> = new Map();
-    private logger: Logger
-    private userContexts: Map<string, BaseMessage[]> = new Map();
+    private logger: Logger;
     private isShuttingDown = false;
 
-    constructor(graphPromise: Promise<any>) {
+    constructor(graphPromise: Promise<CompiledStateGraph<any, any, any, any, any, any>>) {
         this.logger = createLogger("MessageManager");
         this.graphPromise = graphPromise
     }
@@ -28,20 +29,14 @@ export default class MessageManager {
 
         try {
             const app = await this.graphPromise;
-
             const contextKey = `${message.platform}:${message.userId}`;
-            let messages = this.userContexts.get(contextKey) || [];
 
+            // Создаем человеческое сообщение
             const humanMessage = new HumanMessage({
                 content: message.content,
             });
-            messages.push(humanMessage);
 
-            // Ограничиваем контекст
-            if (messages.length > 10) {
-                messages = messages.slice(-10);
-            }
-
+            // Конфигурация для LangGraph с информацией о пользователе
             const config: RunnableConfig = {
                 configurable: {
                     thread_id: contextKey,
@@ -50,18 +45,23 @@ export default class MessageManager {
 
             this.logger.debug("Запуск графа обработки");
 
-            const result = await app.invoke({messages}, config);
+            const result = await app.invoke({
+                messages: [humanMessage],
+                userId: message.userId,
+                platform: message.platform
+            }, config);
 
             const responseMessages = result.messages;
             if (responseMessages && responseMessages.length > 0) {
                 const lastMessage = responseMessages[responseMessages.length - 1];
 
                 if (lastMessage instanceof AIMessage) {
-                    messages.push(lastMessage);
-                    this.userContexts.set(contextKey, messages);
-
                     const responseText = lastMessage.content as string;
-                    this.logger.debug("Ответ AI", {response: responseText.substring(0, 100) + '...'});
+                    this.logger.debug("Ответ AI с памятью", {
+                        response: responseText,
+                        hasMemoryContext: !!result.memoryContext,
+                        hasSummary: !!result.summary
+                    });
 
                     await this.sendMessage(message, responseText);
                     return responseText;
@@ -69,7 +69,7 @@ export default class MessageManager {
             }
 
         } catch (error) {
-            this.logger.error("Ошибка при обращении к AI сервису", error as Error);
+            this.logger.error("Ошибка при обращении к AI сервису с памятью", error as Error);
             await this.sendErrorMessage(message, 'Ошибка при обращении к AI сервису');
         }
     }
@@ -103,16 +103,15 @@ export default class MessageManager {
             async (message: IMessage) => {
                 return await this._processWithAI(message);
             },
-
             {
                 name: "langgraph_invoke",
                 project_name: process.env.LANGSMITH_PROJECT,
                 tags: [
                     "langgraph",
+                    "memory",
                     message.platform,
                     `user-${message.userId}`,
                     message.content.length > 100 ? "long-message" : "short-message",
-
                 ],
                 metadata: {
                     thread_id: message.userId,
@@ -122,12 +121,7 @@ export default class MessageManager {
                     message_length: message.content.length,
                     word_count: message.content.split(" ").length,
                     has_question: message.content.includes("?"),
-
-                    context_size: this.userContexts.get(`${message.platform}:${message.userId}`)?.length || 0,
-                    is_new_session: !this.userContexts.has(`${message.platform}:${message.userId}`),
-
                     timestamp: new Date().toISOString(),
-
                     service: "langgraph",
                     version: "1.0.0"
                 }
@@ -139,15 +133,14 @@ export default class MessageManager {
         if (this.isShuttingDown) return;
 
         try {
-            this.logger.debug(`Новое сообщение от ${message.userId}`, {
+            this.logger.debug(`Новое сообщение от ${message.userId} с поддержкой памяти`, {
                 platform: message.platform,
-                content: message.content
+                content: message.content,
+                userId: message.userId
             });
 
             const invokeWithTracing = this.createInvokeTracing(message);
             await invokeWithTracing(message);
-
-
         } catch (error) {
             this.logger.error("Ошибка обработки сообщения", error as Error);
             await this.sendErrorMessage(message, 'Произошла ошибка при обработке сообщения.');
@@ -158,7 +151,7 @@ export default class MessageManager {
         const adapter = this.inputAdapters.get(originalMessage.platform);
 
         if (!adapter) {
-            this.logger.error(` Не найден адаптер для ${originalMessage.platform}`);
+            this.logger.error(`Не найден адаптер для ${originalMessage.platform}`);
             return;
         }
 
@@ -168,5 +161,4 @@ export default class MessageManager {
     private async sendErrorMessage(originalMessage: IMessage, error: string): Promise<void> {
         await this.sendMessage(originalMessage, `${error}`);
     }
-
 }
