@@ -2,6 +2,15 @@
 postresql
 qdrant
 
+to create first migration or after change model
+npm run typeorm migration:generate -- src/migrations/InitialSchema -d src/modules/db/AppDataSource.ts
+
+принять миграцию
+npm run typeorm migration:run -- -d src/modules/db/AppDataSource.ts
+
+откад последней миграции
+npm run typeorm migration:revert
+
 OPENAI_API_KEY=
 LOG_LEVEL=DEBUG
 NODE_ENV=development
@@ -41,7 +50,7 @@ format: "email" or "phone" or unset - for base validate
 
 ```yaml
 # 1. Настройки модели (model) — определяет, какую LLM и с какими параметрами использовать
-model:                   # object
+model: # object
   provider: openai       # string   — поставщик модели (например, "openai")
   name: gpt-4o-mini      # string   — имя модели (например, "gpt-4o-mini", "gpt-3.5-turbo")
   temperature: 0.3       # number   — степень случайности генерации (от 0 до 1)
@@ -50,13 +59,13 @@ model:                   # object
 # 2. Системный промпт (systemPrompt) — инструкции, которые видит модель как первое сообщение
 systemPrompt: |          # string   — многострочный литерал YAML
   Ты — профессиональный AI-ассистент.
-  
+
   ВАЖНЫЕ ПРАВИЛА:
   1. Ты автоматически получаешь результаты функций, когда они необходимы для ответа
   2. НЕ упоминай пользователю, что ты вызываешь функции — просто используй полученные данные
   3. Давай естественные, дружелюбные ответы на основе полученной информации
   4. Если функция вернула ошибку, предложи альтернативное решение
-  
+
   Стиль общения:
   - Будь вежливым и дружелюбным
   - Обращайся на "Вы"
@@ -64,28 +73,28 @@ systemPrompt: |          # string   — многострочный литера�
   - Отвечай конкретно и по существу
 
 # 3. Дополнительные инструкции (instructions) — параметры работы с контекстом и дополнительные подсказки
-instructions:                     # object
+instructions: # object
   role: assistant                 # string   — роль, под которой выступает бот (обычно "assistant")
   contextWindow: 30               # number   — сколько последних сообщений хранить и передавать в модель
-  customInstructions:             # string[] — список кратких инструкций/напоминаний
+  customInstructions: # string[] — список кратких инструкций/напоминаний
     - Всегда проверяй результаты функций перед ответом
     - Если услуга не найдена, предложи похожие варианты
     - При ошибках будь готов предложить позвонить в салон
 
 # 4. Описание функций (functions) — все инструменты, которые может вызвать модель
-functions:                        # array of objects
+functions: # array of objects
   - name: getCurrentTime          # string   — уникальное имя функции
     description: «Получить текущее время и дату»  # string   — назначение функции
     enabled: true                 # boolean  — флаг, включена ли функция
-    parameters:                   # array of objects  — список параметров, которые принимает функция
+    parameters: # array of objects  — список параметров, которые принимает функция
       - name: timezone            # string   — название аргумента
         type: string              # string   — тип в терминах TypeScript (string | number | boolean | object | array)
         description: «Часовой пояс»  # string   — пояснение, что именно нужно передать
         required: true            # boolean  — является ли параметр обязательным
         default: Europe/Moscow    # string   — значение по умолчанию (если не указан)
-    conditions:                   # array of objects  — (необязательно) правила, когда модель должна вызывать эту функцию
+    conditions: # array of objects  — (необязательно) правила, когда модель должна вызывать эту функцию
       - type: keyword             # string   — тип условия (например, поиск ключевого слова)
-        value:                    # string[] — список ключевых слов
+        value: # string[] — список ключевых слов
           - время
           - времени
           - который час
@@ -98,7 +107,7 @@ functions:                        # array of objects
           - день недели
           - какой сегодня
           - сегодня
-    examples:                     # string[] — примеры пользовательских запросов, триггерящих вызов функции
+    examples: # string[] — примеры пользовательских запросов, триггерящих вызов функции
       - "Который сейчас час?"
       - "Какое сегодня число?"
       - "Подскажите текущее время"
@@ -137,3 +146,7 @@ functions:                        # array of objects
       - "Позовите менеджера"
       - "Хочу пожаловаться на обслуживание"
       - "Соедините меня с человеком"
+```
+
+to run
+docker-compose up -d
