@@ -1,4 +1,4 @@
-import {END, MessagesAnnotation, START, StateGraph} from "@langchain/langgraph";
+import {CompiledStateGraph, END, MessagesAnnotation, START, StateGraph} from "@langchain/langgraph";
 import {AIMessage, SystemMessage} from "@langchain/core/messages";
 import {createLogger} from "@/modules/logger/composables/loggerHelpers";
 import {Logger} from "@/modules/logger/Logger";
@@ -15,7 +15,7 @@ enum AgentNodeEnum {
 
 export class GraphController {
     private aiModel: BaseChatModel;
-    private graphPromise: Promise<any>;
+    private graphPromise: Promise<CompiledStateGraph<any, any, any, any, any, any>>;
     private toolsManager: ToolsManager;
 
     private logger: Logger;
@@ -43,7 +43,7 @@ export class GraphController {
         return this.graphPromise;
     }
 
-    private async buildAndCompileGraph() {
+    private async buildAndCompileGraph(): Promise<CompiledStateGraph<any, any, any, any, any, any>> {
         try {
             const tools = this.toolsManager.getFunctionTools()
 
