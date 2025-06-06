@@ -36,7 +36,8 @@ export class QdrantMemoryStorage implements IMemoryStorage {
 
     async store(memory: IMemoryData): Promise<void> {
         try {
-            const embedding = await this.embeddings.embedQuery(memory.content);
+            const context = memory.metadata.context + memory.content + " "
+            const embedding = await this.embeddings.embedQuery(context);
             const id = memory.id || randomUUID(); // Используем crypto.randomUUID()
 
             const headers = this.getHeaders();
@@ -51,7 +52,7 @@ export class QdrantMemoryStorage implements IMemoryStorage {
                         payload: {
                             userId: memory.userId,
                             platform: memory.platform,
-                            content: memory.content,
+                            content: context,
                             extractedAt: memory.extractedAt.toISOString(),
                             metadata: memory.metadata || {}
                         }
@@ -73,6 +74,8 @@ export class QdrantMemoryStorage implements IMemoryStorage {
 
     async search(query: string, userId: string, limit: number = 5, platform?: string,): Promise<IMemoryData[]> {
         try {
+            console.log(`🔍 Поиск в Qdrant: "${query}" для пользователя ${userId}${platform ? ` на платформе ${platform}` : ''}`);
+
             const queryEmbedding = await this.embeddings.embedQuery(query);
             const headers = this.getHeaders();
 
@@ -88,6 +91,8 @@ export class QdrantMemoryStorage implements IMemoryStorage {
                 filter.must.push({key: 'platform', match: {value: platform}});
             }
 
+            console.log('🎯 Фильтр для поиска:', JSON.stringify(filter, null, 2));
+
             const response = await fetch(`${process.env.QDRANT_URL}/collections/${this.collectionName}/points/search`, {
                 method: 'POST',
                 headers,
@@ -100,14 +105,22 @@ export class QdrantMemoryStorage implements IMemoryStorage {
                 })
             });
 
-            this.logger.debug("qudrant searsh response", response)
-            console.log(response)
             if (!response.ok) {
                 const errorText = await response.text();
                 throw new Error(`Qdrant search error: ${response.status} ${response.statusText} - ${errorText}`);
             }
 
             const data = await response.json();
+            console.log('📊 Результаты поиска от Qdrant:', data.result?.length || 0, 'записей');
+
+            if (data.result && data.result.length > 0) {
+                console.log('🎯 Найденные записи:');
+                data.result.forEach((item: any, index: number) => {
+                    console.log(`  ${index + 1}. Score: ${item.score}, Content: "${item.payload.content}"`);
+                });
+            } else {
+                console.log('❌ Записи не найдены');
+            }
 
             const results = data.result.map((item: any) => ({
                 id: item.id,
@@ -197,6 +210,28 @@ export class QdrantMemoryStorage implements IMemoryStorage {
         } catch (error) {
             this.logger.error('Ошибка удаления из Qdrant', error as Error);
             throw error;
+        }
+    }
+
+    async debugUserMemories(userId: string, platform?: string): Promise<void> {
+        try {
+            console.log(`🔍 Отладка: проверяем все записи для ${userId}${platform ? `:${platform}` : ''}`);
+
+            const allMemories = await this.getAll(userId, platform);
+
+            console.log(`📊 Всего найдено записей: ${allMemories.length}`);
+
+            allMemories.forEach((memory, index) => {
+                console.log(`  ${index + 1}. ID: ${memory.id}`);
+                console.log(`     Content: "${memory.content}"`);
+                console.log(`     Platform: ${memory.platform}`);
+                console.log(`     UserId: ${memory.userId}`);
+                console.log(`     Metadata:`, memory.metadata);
+                console.log('     ---');
+            });
+
+        } catch (error) {
+            console.error('Ошибка отладки:', error);
         }
     }
 
