@@ -19,10 +19,7 @@
     "ts-node": "^10.9.2",
     "ts-node-dev": "^2.0.0",
     "tsconfig-paths": "^4.2.0",
-    "typescript": "^5.8.3",
-    "vite": "^6.3.5",
-    "vite-node": "^3.2.0",
-    "vite-tsconfig-paths": "^5.1.4"
+    "typescript": "^5.8.3"
   },
   "dependencies": {
     "@langchain/core": "^0.3.57",

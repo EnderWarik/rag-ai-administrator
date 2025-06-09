@@ -20,7 +20,6 @@ import {ConversationRepository} from "@/modules/db/repositories/ConversationRepo
 import {AppDataSource} from "@/modules/db/AppDataSource";
 import {QdrantMemoryStorage} from "@/modules/memory/QdrantMemoryStorage";
 
-//todo: выпилить vite
 dotenv.config();
 
 async function main() {
