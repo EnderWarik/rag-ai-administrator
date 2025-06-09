@@ -1,13 +1,12 @@
-// src/modules/memory/MemoryManager.ts
 import {IMemoryExtractor} from './interfaces/IMemoryExtractor';
 import {IMemoryStorage} from './interfaces/IMemoryStorage';
-import {IShortTermMemory} from './interfaces/IShortTermMemory';
 import {IMemoryConfig} from './interfaces/IMemoryConfig';
 import {IMemoryData} from './interfaces/IMemoryData';
 import {BaseMessage, HumanMessage, SystemMessage} from '@langchain/core/messages';
 import {BaseChatModel} from '@langchain/core/dist/language_models/chat_models';
 import {createLogger} from '@/modules/logger/composables/loggerHelpers';
 import {Logger} from '@/modules/logger/Logger';
+import {IShortTermMemory} from "@/modules/memory/short/interfaces/IShortTermMemory";
 
 export class MemoryManager {
     private logger: Logger;
@@ -44,12 +43,13 @@ export class MemoryManager {
         const userKey = `${platform}:${userId}`;
 
         try {
-            await this.shortTermStorage.saveConversation(userId, platform, messages);
+            await this.shortTermStorage.saveConversation({userId, platform, messages});
 
-            const allMessages = await this.shortTermStorage.getConversation(
-                userId,
-                platform,
-                this.config.shortTerm.maxMessages
+            const allMessages = await this.shortTermStorage.getConversation({
+                    userId,
+                    platform,
+                    limit: this.config.shortTerm.maxMessages
+                }
             );
 
 
@@ -58,13 +58,13 @@ export class MemoryManager {
             if (this.config.summary.enabled &&
                 allMessages.length >= this.config.shortTerm.summaryTrigger) {
                 summary = await this.generateSummary(userId, platform, allMessages);
-                await this.shortTermStorage.updateSummary(userId, platform, summary);
+                await this.shortTermStorage.updateSummary({userId, platform, summary});
 
-                await this.shortTermStorage.clearOldMessages(
+                await this.shortTermStorage.clearOldMessages({
                     userId,
                     platform,
-                    Math.floor(this.config.shortTerm.summaryTrigger / 2)
-                );
+                    keepLast: Math.floor(this.config.shortTerm.summaryTrigger / 2)
+                });
             }
 
             await this.extractAndStoreLongTermMemories(userId, platform, messages);
@@ -94,15 +94,15 @@ export class MemoryManager {
         try {
             // Получаем summary
             const summary = this.config.summary.enabled
-                ? await this.shortTermStorage.getSummary(userId, platform)
+                ? await this.shortTermStorage.getSummary({userId, platform})
                 : undefined;
 
             console.log("getContextForPrompt 1", summary)
 
-            const recentMessages = await this.shortTermStorage.getConversation(
-                userId,
-                platform,
-                10 // Последние 10 сообщений
+            const recentMessages = await this.shortTermStorage.getConversation({
+                    userId,
+                    platform,
+                }
             );
             console.log("getContextForPrompt 2", recentMessages)
             // Получаем релевантные долгосрочные воспоминания

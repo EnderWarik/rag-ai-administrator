@@ -42,7 +42,7 @@ export class ShortTermMemory implements IShortTermMemory {
             return await this.conversationService.getMessages(
                 params.userId,
                 params.platform,
-                params.limit || 50
+                params.limit
             );
         } catch (error) {
             this.logger.error('Ошибка в ShortTermMemory.getConversation', error as Error);
