@@ -165,22 +165,24 @@ export class GraphController {
             const agentNode = async (state: EnhancedState) => {
                 try {
 
-                    const messages = [...state.messages];
+                    let messages = [...state.messages];
 
                     //todo: вынести как вызов промпта
-                    let enhancedSystemPrompt = this.baseSystemPrompt;
+                    const enhancedSystemPrompt = this.baseSystemPrompt;
 
+
+                    const systemMessages = [new SystemMessage(enhancedSystemPrompt)]
                     if (state.memoryContext) {
-                        enhancedSystemPrompt += "\n" + state.memoryContext;
+                        systemMessages.push(new SystemMessage(state.memoryContext))
                     }
 
-                    if (messages.length === 0 || !(messages[0] instanceof SystemMessage)) {
-                        messages.unshift(new SystemMessage(enhancedSystemPrompt));
-                    } else {
-                        messages[0] = new SystemMessage(enhancedSystemPrompt);
-                    }
+                    // if (messages.length === 0 || !(messages[0] instanceof SystemMessage)) {
+                    //     messages.unshift(new SystemMessage(enhancedSystemPrompt));
+                    // } else {
+                    //     messages[0] = new SystemMessage(enhancedSystemPrompt);
+                    // }
 
-                    const response = await model.invoke(messages);
+                    const response = await model.invoke([...systemMessages, ...messages]);
 
                     const shouldSummarize = this.memoryConfig.summary.enabled &&
                         messages.length >= this.memoryConfig.shortTerm.summaryTrigger;
