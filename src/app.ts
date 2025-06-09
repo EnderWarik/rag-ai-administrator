@@ -28,7 +28,7 @@ async function main() {
 
     setupGlobalErrorHandling();
 
-    validateEnvKeys(["OPENAI_API_KEY"]);
+    validateEnvKeys(["OPENAI_API_KEY", "QDRANT_URL", "QDRANT_API_KEY"]);
 
     const configManager = new AIConfigManager(process.env.AI_CONFIG_PATH);
     const config = configManager.getConfig()
@@ -56,14 +56,6 @@ async function main() {
         process.env.QDRANT_URL!,
         process.env.QDRANT_API_KEY
     );
-
-
-    // } else if (memoryConfig.longTerm.enabled) {
-    //     longTermStorage = new VectorMemoryStorage(
-    //         process.env.OPENAI_API_KEY!,
-    //         memoryConfig.longTerm.embeddingModel
-    //     );
-    // }
 
     const aiModelMemory: IAIModel = new OpenAIModel(process.env.OPENAI_API_KEY!, config);
     const memoryExtractor = new MemoryExtractor(aiModelMemory.getModel());

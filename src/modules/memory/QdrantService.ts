@@ -15,7 +15,7 @@ export class QdrantService {
     async healthCheck(): Promise<boolean> {
         try {
             this.logger.debug(`Проверка доступности Qdrant: ${this.qdrantUrl}/collections`);
-            // Используем /collections вместо /health
+
             const response = await fetch(`${this.qdrantUrl}/collections`, {
                 method: 'GET',
                 headers: this.getHeaders()
@@ -35,7 +35,6 @@ export class QdrantService {
         }
     }
 
-    /** Создает коллекцию для воспоминаний */
     async createMemoriesCollection(collectionName: string = 'memories'): Promise<void> {
         try {
             const existsResponse = await fetch(`${this.qdrantUrl}/collections/${collectionName}`, {
@@ -73,25 +72,75 @@ export class QdrantService {
         }
     }
 
-    async createPayloadIndex(collectionName: string = 'memories'): Promise<void> {
+    async createMultipleIndexes(collectionName: string, indexes: Array<{
+        fieldName: string,
+        fieldType: string
+    }>): Promise<void> {
+        for (const index of indexes) {
+            try {
+                const indexExists = await this.indexExists(collectionName, index.fieldName);
+
+                if (indexExists) {
+                    this.logger.info(`Индекс для поля ${index.fieldName} уже существует`);
+                    continue;
+                }
+
+                const response = await fetch(`${this.qdrantUrl}/collections/${collectionName}/index`, {
+                    method: 'PUT',
+                    headers: this.getHeaders(),
+                    body: JSON.stringify({
+                        field_name: index.fieldName,
+                        field_schema: index.fieldType
+                    })
+                });
+
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    this.logger.error(`Ошибка создания индекса ${index.fieldName}: ${response.status} ${errorText}`);
+                    continue;
+                }
+
+                this.logger.info(`Индекс для поля ${index.fieldName} создан успешно`);
+            } catch (error) {
+                this.logger.error(`Ошибка создания индекса ${index.fieldName}`, error as Error);
+            }
+        }
+    }
+
+    async indexExists(collectionName: string, fieldName: string): Promise<boolean> {
         try {
-            const response = await fetch(`${this.qdrantUrl}/collections/${collectionName}/index`, {
-                method: 'PUT',
-                headers: this.getHeaders(),
-                body: JSON.stringify({
-                    field_name: 'userId',
-                    field_schema: 'keyword'
-                })
+            const collectionInfo = await this.getCollectionInfo(collectionName);
+
+            if (!collectionInfo || !collectionInfo.result) {
+                return false;
+            }
+            const payloadSchema = collectionInfo.result.payload_schema;
+            if (!payloadSchema) {
+                return false;
+            }
+
+            return Object.prototype.hasOwnProperty.call(payloadSchema, fieldName);
+        } catch (error) {
+            this.logger.error(`Ошибка проверки существования индекса ${fieldName}`, error as Error);
+            return false;
+        }
+    }
+
+    async getCollectionInfo(collectionName: string): Promise<any> {
+        try {
+            const response = await fetch(`${this.qdrantUrl}/collections/${collectionName}`, {
+                method: 'GET',
+                headers: this.getHeaders()
             });
 
             if (!response.ok) {
-                throw new Error(`Failed to create index: ${response.status} ${response.statusText}`);
+                return null;
             }
 
-            this.logger.info(`Индекс для userId создан в коллекции ${collectionName}`);
+            return await response.json();
         } catch (error) {
-            this.logger.error('Ошибка создания индекса', error as Error);
-            throw error;
+            this.logger.error(`Ошибка получения информации о коллекции ${collectionName}`, error as Error);
+            return null;
         }
     }
 
@@ -103,8 +152,11 @@ export class QdrantService {
             throw new Error('Qdrant недоступен');
         }
 
-        await this.createMemoriesCollection();
-        await this.createPayloadIndex();
+        const collectionName = 'memories'
+        await this.createMemoriesCollection(collectionName);
+        await this.createMultipleIndexes(collectionName, [
+            {fieldName: 'userId', fieldType: 'keyword'}
+        ]);
 
         this.logger.info('Qdrant инициализирован успешно');
     }
