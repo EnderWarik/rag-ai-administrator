@@ -4,7 +4,6 @@ import {IAIModel} from "@/modules/ai/interfaces/IAIModel";
 import {OpenAIModel} from "@/modules/ai/OpenAIModel";
 import {appLogger} from "@/modules/logger/appLogger";
 import {setupGlobalErrorHandling} from "@/modules/logger/composables/setupGlobalErrorHandling";
-import {ConsoleAdapter} from "@/modules/adapters/ConsoleAdapter";
 import {validateEnvKeys} from "@/utils/envValidator";
 import {AIConfigManager} from "@/modules/config/AIConfigManager";
 import {connectOperator, getCurrentTime} from "@/examples/functions";
@@ -19,6 +18,8 @@ import {QdrantMemoryStorage} from "@/modules/memory/QdrantMemoryStorage";
 import {SummaryService} from "@/modules/db/services/summary/SummaryService";
 import {ConversationService} from "@/modules/db/services/conversation/ConversationService";
 import {ShortTermMemory} from "@/modules/memory/short/ShortTermMemory";
+import {TelegramAdapter} from "@/modules/adapters/telegram/TelegramAdapter";
+import {ConsoleAdapter} from "@/modules/adapters/cosole/ConsoleAdapter";
 
 dotenv.config();
 
@@ -29,7 +30,7 @@ async function main() {
 
     setupGlobalErrorHandling();
 
-    validateEnvKeys(["OPENAI_API_KEY", "QDRANT_URL", "QDRANT_API_KEY"]);
+    validateEnvKeys(["OPENAI_API_KEY", "QDRANT_URL", "QDRANT_API_KEY", "TELEGRAM_BOT_TOKEN"]);
 
     const configManager = new AIConfigManager(process.env.AI_CONFIG_PATH);
     const config = configManager.getConfig()
@@ -83,8 +84,13 @@ async function main() {
     const graph = controller.getGraphPromise()
     const messageManager = new MessageManager(graph);
 
+
+    const telegramAdapter = new TelegramAdapter(process.env.TELEGRAM_BOT_TOKEN!);
+
+    messageManager.registerInputAdapter(telegramAdapter);
     messageManager.registerInputAdapter(messageService);
     await messageManager.startAll();
+
 
     appLogger.debug("Приложение успешно инициализировано");
 }
