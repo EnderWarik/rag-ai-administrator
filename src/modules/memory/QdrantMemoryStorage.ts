@@ -26,7 +26,11 @@ export class QdrantMemoryStorage implements IMemoryStorage {
             openAIApiKey: openaiApiKey,
             model: embeddingModel,
         });
-        this.qdrantService.initialize();
+        this.initialize()
+    }
+
+    async initialize() {
+        await this.qdrantService.initialize();
     }
 
     async store(memory: IMemoryData): Promise<void> {

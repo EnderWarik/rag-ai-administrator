@@ -23,6 +23,7 @@ import {ShortTermMemory} from "@/modules/memory/short/ShortTermMemory";
 dotenv.config();
 
 async function main() {
+    //todo: проверить необходимость всех энвов
     appLogger.debug("Приложение начало работу");
     await initDataSource();
 
