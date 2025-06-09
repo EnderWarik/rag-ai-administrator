@@ -1,4 +1,4 @@
-import {IFunctionConfig} from "@/modules/config/interfaces/IFunctionConfig";
+import {IFunctionConfig} from "@/modules/config/interfaces/functions/IFunctionConfig";
 import {IAIConfig} from "@/modules/config/interfaces/IAIConfig";
 import {Logger} from "@/modules/logger/Logger";
 import {createLogger} from "@/modules/logger/composables/loggerHelpers";

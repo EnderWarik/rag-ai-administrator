@@ -4,6 +4,23 @@ model:
   temperature: 0.3
   maxTokens: 2000
 
+memory:
+  shortTerm:
+    maxMessages: 100
+    summaryTrigger: 5
+    dbPath: './data/memory.db'
+  longTerm:
+    enabled: 'true'
+    vectorDbUrl: process.env.QDRANT_URL!
+    vectorDbApiKey: process.env.QDRANT_API_KEY!
+    embeddingModel: 'text-embedding-3-small'
+    maxMemories: 1000
+    extractionTrigger: 3
+  summary:
+    enabled: 'true'
+    maxLength: 200
+    model: 'gpt-3.5-turbo'
+
 systemPrompt: |
   Ты - профессиональный AI-ассистент.
   

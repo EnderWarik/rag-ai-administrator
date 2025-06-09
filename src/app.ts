@@ -13,30 +13,29 @@ import MessageManager from "@/modules/lang-graph/MessageManager";
 import {IInputMessageAdapter} from "@/modules/adapters/interfaces/IInputMessageAdapter";
 import PromptGenerator from "@/modules/lang-graph/PromptGenerator";
 import {MemoryExtractor} from "@/modules/memory/MemoryExtractor";
-import {createMemoryConfig} from "@/modules/memory/config/memoryConfig";
 import {MemoryManager} from "@/modules/memory/MemoryManager";
 import {ShortTermMemory} from "@/modules/memory/ShortTermMemory";
 import {ConversationRepository} from "@/modules/db/repositories/ConversationRepository";
-import {AppDataSource} from "@/modules/db/AppDataSource";
+import {initDataSource} from "@/modules/db/AppDataSource";
 import {QdrantMemoryStorage} from "@/modules/memory/QdrantMemoryStorage";
 
 dotenv.config();
 
 async function main() {
-    //todo: разделить модули на программные и внешние
     appLogger.debug("Приложение начало работу");
-    await AppDataSource.initialize();
+    await initDataSource();
+
     setupGlobalErrorHandling();
 
-    validateEnvKeys(["OPENAI_API_KEY", "AI_CONFIG_PATH"]);
+    validateEnvKeys(["OPENAI_API_KEY"]);
 
-    const configManager = new AIConfigManager(process.env.AI_CONFIG_PATH!);
+    const configManager = new AIConfigManager(process.env.AI_CONFIG_PATH);
     const config = configManager.getConfig()
 
+    appLogger.debug("Загружен конфиг", config);
     const messageService: IInputMessageAdapter = new ConsoleAdapter();
 
     //todo: продумать смену openai
-    //todo: продумать 1 чат = 1 клиент
     const aiModel: IAIModel = new OpenAIModel(process.env.OPENAI_API_KEY!, config);
     const model = aiModel.getModel();
 
@@ -45,8 +44,6 @@ async function main() {
         getCurrentTime,
         connectOperator
     });
-
-    const memoryConfig = createMemoryConfig();
 
 
     const repository = new ConversationRepository()
@@ -71,7 +68,7 @@ async function main() {
     const memoryExtractor = new MemoryExtractor(aiModelMemory.getModel());
 
     const memoryManager = new MemoryManager(
-        memoryConfig,
+        config.memory,
         memoryExtractor,
         qdrantMemoryStorage,
         shortTermMemory,
@@ -99,6 +96,6 @@ async function main() {
 }
 
 main().catch((error) => {
-    appLogger.error("Глобальная ошибка", error);
+    appLogger.error("Глобальная ошибка, завершение программа", error);
     process.exit(1);
 });

@@ -164,7 +164,10 @@ export class GraphController {
             // Основной узел агента
             const agentNode = async (state: EnhancedState) => {
                 try {
+
                     const messages = [...state.messages];
+
+                    //todo: вынести как вызов промпта
                     let enhancedSystemPrompt = this.baseSystemPrompt;
 
                     if (state.memoryContext) {
