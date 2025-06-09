@@ -67,10 +67,8 @@ export class MemoryManager {
                 );
             }
 
-            // 4. Извлекаем и сохраняем долгосрочные воспоминания
             await this.extractAndStoreLongTermMemories(userId, platform, messages);
 
-            // 5. Ищем релевантные воспоминания для текущего контекста
             const relevantMemories = await this.getRelevantMemories(userId, messages);
 
             return {
@@ -100,7 +98,7 @@ export class MemoryManager {
                 : undefined;
 
             console.log("getContextForPrompt 1", summary)
-            // Получаем недавние сообщения
+
             const recentMessages = await this.shortTermStorage.getConversation(
                 userId,
                 platform,
@@ -151,34 +149,6 @@ ${formattedMemories.join('\n')}
 
 Используй эту информацию для персонализации общения, но не упоминай, что у тебя есть "память" или что ты "помнишь". Просто естественно используй эти знания в разговоре.
 `;
-    }
-
-    // Utility методы для управления памятью
-    async getAllUserMemories(userId: string): Promise<IMemoryData[]> {
-        return await this.longTermStorage.getAll(userId);
-    }
-
-    async deleteUserMemory(memoryId: string): Promise<void> {
-        await this.longTermStorage.delete(memoryId);
-    }
-
-    async getUserSummary(userId: string, platform: string): Promise<string | null> {
-        return await this.shortTermStorage.getSummary(userId, platform);
-    }
-
-    async clearUserData(userId: string, platform: string): Promise<void> {
-        // Очищаем краткосрочную память
-        await this.shortTermStorage.clearOldMessages(userId, platform, 0);
-
-        // Очищаем долгосрочную память
-        const memories = await this.longTermStorage.getAll(userId);
-        for (const memory of memories) {
-            if (memory.id) {
-                await this.longTermStorage.delete(memory.id);
-            }
-        }
-
-        this.logger.info(`Очищены все данные пользователя ${userId}:${platform}`);
     }
 
     private async generateSummary(

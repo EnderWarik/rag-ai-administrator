@@ -38,11 +38,8 @@ export class AIConfigManager {
                 config = JSON.parse(configFile);
             }
 
-            this.logger.debug("Конфигурация загружена", {
-                model: config.model.name,
-                functionsCount: config.functions?.length || 0
-            });
-
+            this.logger.debug("Конфигурация загружена", config);
+            this.logger.info("Конфигурация успешно загружена");
             return this.validateConfig(config);
         } catch (error) {
             this.logger.error("Ошибка загрузки конфигурации", error as Error);

@@ -14,10 +14,11 @@ import {IInputMessageAdapter} from "@/modules/adapters/interfaces/IInputMessageA
 import PromptGenerator from "@/modules/lang-graph/PromptGenerator";
 import {MemoryExtractor} from "@/modules/memory/MemoryExtractor";
 import {MemoryManager} from "@/modules/memory/MemoryManager";
-import {ShortTermMemory} from "@/modules/memory/ShortTermMemory";
-import {ConversationRepository} from "@/modules/db/repositories/ConversationRepository";
 import {initDataSource} from "@/modules/db/AppDataSource";
 import {QdrantMemoryStorage} from "@/modules/memory/QdrantMemoryStorage";
+import {SummaryService} from "@/modules/db/services/summary/SummaryService";
+import {ConversationService} from "@/modules/db/services/conversation/ConversationService";
+import {ShortTermMemory} from "@/modules/memory/short/ShortTermMemory";
 
 dotenv.config();
 
@@ -32,7 +33,6 @@ async function main() {
     const configManager = new AIConfigManager(process.env.AI_CONFIG_PATH);
     const config = configManager.getConfig()
 
-    appLogger.debug("Загружен конфиг", config);
     const messageService: IInputMessageAdapter = new ConsoleAdapter();
 
     //todo: продумать смену openai
@@ -46,9 +46,10 @@ async function main() {
     });
 
 
-    const repository = new ConversationRepository()
-    // Краткосрочная память (SQLite)
-    const shortTermMemory = new ShortTermMemory(repository);
+    const conversationService = new ConversationService();
+    const summaryService = new SummaryService();
+
+    const shortTermMemory = new ShortTermMemory(conversationService, summaryService);
 
     const qdrantMemoryStorage = new QdrantMemoryStorage(
         process.env.OPENAI_API_KEY!,
@@ -82,7 +83,7 @@ async function main() {
         toolsManager,
         promptGenerator,
         memoryManager,
-        memoryConfig
+        memoryConfig: config.memory
     });
 
 

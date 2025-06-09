@@ -12,7 +12,6 @@ export class QdrantService {
         this.qdrantApiKey = qdrantApiKey;
     }
 
-    /** Проверяет доступность Qdrant */
     async healthCheck(): Promise<boolean> {
         try {
             this.logger.debug(`Проверка доступности Qdrant: ${this.qdrantUrl}/collections`);
@@ -39,7 +38,6 @@ export class QdrantService {
     /** Создает коллекцию для воспоминаний */
     async createMemoriesCollection(collectionName: string = 'memories'): Promise<void> {
         try {
-            // Проверяем, существует ли коллекция
             const existsResponse = await fetch(`${this.qdrantUrl}/collections/${collectionName}`, {
                 headers: this.getHeaders()
             });
@@ -49,7 +47,6 @@ export class QdrantService {
                 return;
             }
 
-            // Создаем коллекцию
             const response = await fetch(`${this.qdrantUrl}/collections/${collectionName}`, {
                 method: 'PUT',
                 headers: this.getHeaders(),
@@ -76,7 +73,6 @@ export class QdrantService {
         }
     }
 
-    /** Создает индекс для быстрого поиска по userId */
     async createPayloadIndex(collectionName: string = 'memories'): Promise<void> {
         try {
             const response = await fetch(`${this.qdrantUrl}/collections/${collectionName}/index`, {
@@ -99,17 +95,14 @@ export class QdrantService {
         }
     }
 
-    /** Инициализирует Qdrant для работы с воспоминаниями */
     async initialize(): Promise<void> {
-        this.logger.info('Инициализация Qdrant...');
+        this.logger.debug('Инициализация Qdrant');
 
-        // Проверяем доступность
         const isHealthy = await this.healthCheck();
         if (!isHealthy) {
             throw new Error('Qdrant недоступен');
         }
 
-        // Создаем коллекцию и индексы
         await this.createMemoriesCollection();
         await this.createPayloadIndex();
 

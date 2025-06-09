@@ -122,10 +122,8 @@ export class Logger {
 
         const contextKeys = Object.keys(context);
         if (contextKeys.length > 0) {
-            const contextStr = contextKeys
-                .map(key => `${key}=${JSON.stringify(context[key])}`)
-                .join(' ');
-            logLine += ` | ${this.colorize(contextStr, this.colors.gray)}`;
+            const contextJson = JSON.stringify(context, null, 2);
+            logLine += ` | ${this.colorize(contextJson, this.colors.gray)}`;
         }
 
         const output = level === LogLevelEnum.ERROR ? console.error : console.log;
