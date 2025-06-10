@@ -69,7 +69,7 @@ export class MemoryManager {
 
             await this.extractAndStoreLongTermMemories(userId, platform, messages);
 
-            const relevantMemories = await this.getRelevantMemories(userId, messages);
+            const relevantMemories = await this.getRelevantMemories(userId, messages, platform);
 
             return {
                 summary,
@@ -92,28 +92,25 @@ export class MemoryManager {
         relevantMemories: IMemoryData[];
     }> {
         try {
-            // Получаем summary
             const summary = this.config.summary.enabled
                 ? await this.shortTermStorage.getSummary({userId, platform})
                 : undefined;
 
-            console.log("getContextForPrompt 1", summary)
 
             const recentMessages = await this.shortTermStorage.getConversation({
                     userId,
                     platform,
                 }
             );
-            console.log("getContextForPrompt 2", recentMessages)
-            // Получаем релевантные долгосрочные воспоминания
+
             const lastUserMessage = recentMessages
                 .filter(msg => msg.messageType === 'human')
                 .pop();
-            console.log("getContextForPrompt 3", lastUserMessage)
+
             const relevantMemories = lastUserMessage
-                ? await this.longTermStorage.search(lastUserMessage.content, userId, 3)
+                ? await this.longTermStorage.search(lastUserMessage.content, userId, platform, 3)
                 : [];
-            console.log("getContextForPrompt 4", relevantMemories)
+
             return {
                 summary: summary || undefined,
                 recentMessages,
@@ -160,23 +157,7 @@ ${formattedMemories.join('\n')}
             const conversationText = messages
                 .map(msg => `${msg.message_type === 'human' ? 'Пользователь' : 'Ассистент'}: ${msg.content}`)
                 .join('\n');
-
-            const systemPrompt = `Ты создаешь краткие сводки разговоров для сохранения контекста.
-
-Твоя задача - создать краткую сводку (не более ${this.config.summary.maxLength} слов) предыдущего разговора с пользователем.
-
-ВКЛЮЧИ В СВОДКУ:
-- Основные темы обсуждения
-- Принятые решения или договоренности  
-- Важные предпочтения пользователя
-- Нерешенные вопросы
-
-НЕ ВКЛЮЧАЙ:
-- Мелкие детали
-- Повторяющуюся информацию
-- Техническую информацию о системе
-
-Формат: краткий текст от 3-го лица, описывающий что обсуждалось.`;
+            const systemPrompt = this.config.summary.systemPrompt
 
             const response = await this.summaryModel.invoke([
                 new SystemMessage(systemPrompt),
@@ -184,7 +165,7 @@ ${formattedMemories.join('\n')}
             ]);
 
             const summary = response.content as string;
-            this.logger.debug(`Создан summary для ${userId}: ${summary.substring(0, 100)}...`);
+            this.logger.debug(`Создан summary для ${userId}: ${summary}`);
 
             return summary;
 
@@ -202,14 +183,12 @@ ${formattedMemories.join('\n')}
         if (!this.config.longTerm.enabled) return;
 
         try {
-            // Извлекаем только человеческие сообщения для анализа
             const humanMessages = messages
                 .filter(msg => msg instanceof HumanMessage)
                 .map(msg => msg.content as string);
 
             if (humanMessages.length === 0) return;
 
-            // Извлекаем воспоминания
             const memories = await this.extractor.extractMemories(
                 humanMessages,
                 userId,
@@ -217,7 +196,6 @@ ${formattedMemories.join('\n')}
             );
 
             console.log("извлеченные воспоминания ", memories)
-            // Сохраняем в долгосрочную память
             for (const memory of memories) {
                 await this.longTermStorage.store(memory);
             }
@@ -233,12 +211,12 @@ ${formattedMemories.join('\n')}
 
     private async getRelevantMemories(
         userId: string,
-        messages: BaseMessage[]
+        messages: BaseMessage[],
+        platform: string,
     ): Promise<IMemoryData[]> {
         if (!this.config.longTerm.enabled) return [];
 
         try {
-            // Используем последнее сообщение пользователя для поиска
             const lastHumanMessage = messages
                 .filter(msg => msg instanceof HumanMessage)
                 .pop();
@@ -246,8 +224,7 @@ ${formattedMemories.join('\n')}
             if (!lastHumanMessage) return [];
 
             const query = lastHumanMessage.content as string;
-            //todo: сделать проперти platform in search
-            return await this.longTermStorage.search(query, userId, 3);
+            return await this.longTermStorage.search(query, userId, platform, 3);
 
         } catch (error) {
             this.logger.error('Ошибка поиска релевантных воспоминаний', error as Error);

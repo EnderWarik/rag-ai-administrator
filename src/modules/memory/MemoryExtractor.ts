@@ -65,7 +65,7 @@ export class MemoryExtractor implements IMemoryExtractor {
                     this.logger.warn('Memory extraction returned non-array result');
                     return [];
                 }
-                console.log(extractedFacts)
+
                 //todo: вынести в настройки числа
                 const memories: IMemoryData[] = extractedFacts
                     .filter(fact => fact.importance >= 5)

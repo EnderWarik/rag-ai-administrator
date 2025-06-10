@@ -98,25 +98,21 @@ export class GraphController {
             // @ts-ignore
             const model = this.aiModel.bindTools(tools);
 
-            // Узел извлечения воспоминаний
             const memoryExtractionNode = async (state: EnhancedState) => {
                 try {
-                    this.logger.debug("memoryExtractionNode вход", state);
-
                     if (!state.userId || !this.memoryConfig.longTerm.enabled) {
                         return {shouldExtractMemories: false};
                     }
 
-                    //todo: либо добвыить либо выпилить extractionTrigger
-                    //const recentMessages = state.messages.slice(-this.memoryConfig.longTerm.extractionTrigger);
-                    //
-                    // if (recentMessages.length > 0) {
-                    await this.memoryManager.processConversation(
-                        state.userId,
-                        state.platform,
-                        state.messages
-                    );
-                    // }
+                    const recentMessages = this.memoryConfig.longTerm.extractionTrigger;
+
+                    if (state.messages.length >= recentMessages) {
+                        await this.memoryManager.processConversation(
+                            state.userId,
+                            state.platform,
+                            state.messages
+                        );
+                    }
 
                     return {shouldExtractMemories: false};
                 } catch (error) {
@@ -125,10 +121,8 @@ export class GraphController {
                 }
             };
 
-            // Узел внедрения контекста памяти
             const memoryInjectionNode = async (state: EnhancedState) => {
                 try {
-                    this.logger.debug("memoryInjectionNode вход", state);
                     const context = await this.memoryManager.getContextForPrompt(
                         state.userId,
                         state.platform

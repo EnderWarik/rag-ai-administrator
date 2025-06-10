@@ -13,8 +13,8 @@ export interface IMemoryConfig {
         extractionTrigger: number;
     };
     summary: {
+        systemPrompt: string;
         enabled: boolean;
-        maxLength: number;
         model: string;
     };
 }

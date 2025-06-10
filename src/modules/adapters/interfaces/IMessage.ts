@@ -1,13 +1,14 @@
 export interface IMessage {
     id: string;
-    platform:  PlatformType | string;
-    type: MessageType;
+    platform: PlatformEnum | string;
+    type: MessageEnum;
     userId: string;
     chatId: string;
     content: string;
     timestamp: Date;
     metadata?: {
         userName?: string;
+        fullName?: string;
         isGroup?: boolean;
         replyToMessageId?: string;
         attachments?: any[];
@@ -15,6 +16,15 @@ export interface IMessage {
     };
 }
 
-type MessageType = "text" | "video" | "audio";
+export enum MessageEnum {
+    TEXT = "text",
+    VIDEO = "video",
+    AUDIO = "audio",
 
-type PlatformType = 'telegram' | 'whatsapp' | 'console';
+}
+
+export enum PlatformEnum {
+    TELEGRAM = "telegram",
+    WHATSAPP = "whatsapp",
+    CONSOLE = "console"
+}

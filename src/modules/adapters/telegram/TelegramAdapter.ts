@@ -1,6 +1,6 @@
 import {Telegraf} from 'telegraf';
 import {IInputMessageAdapter} from "@/modules/adapters/interfaces/IInputMessageAdapter";
-import {IMessage} from "@/modules/adapters/interfaces/IMessage";
+import {IMessage, MessageEnum} from "@/modules/adapters/interfaces/IMessage";
 import {Logger} from "@/modules/logger/Logger";
 import {createLogger} from "@/modules/logger/composables/loggerHelpers";
 import {v4 as uuidv4} from 'uuid';
@@ -82,13 +82,14 @@ export class TelegramAdapter implements IInputMessageAdapter {
             const unifiedMessage: IMessage = {
                 id: uuidv4(),
                 platform: this.platform,
-                type: "text",
+                type: MessageEnum.TEXT,
                 userId: ctx.from.id.toString(),
                 chatId: ctx.chat.id.toString(),
                 content: ctx.message.text,
                 timestamp: new Date(),
                 metadata: {
-                    userName: ctx.from.first_name || 'Пользователь',
+                    userName: ctx.from.username,
+                    fullName: (ctx.from.first_name + ctx.from.last_name) || 'Аноним',
                     isGroup: ctx.chat.type !== 'private'
                 }
             };

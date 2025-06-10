@@ -7,7 +7,7 @@ model:
 memory:
   shortTerm:
     maxMessages: 100
-    summaryTrigger: 5
+    summaryTrigger: 20
     dbPath: './data/memory.db'
   longTerm:
     enabled: 'true'
@@ -15,10 +15,27 @@ memory:
     vectorDbApiKey: process.env.QDRANT_API_KEY!
     embeddingModel: 'text-embedding-3-small'
     maxMemories: 1000
-    extractionTrigger: 3
+    extractionTrigger: 20
   summary:
+    systemPrompt: |
+      `Ты создаешь краткие сводки разговоров для сохранения контекста.
+
+      Твоя задача - создать краткую сводку (не более 500 слов) предыдущего разговора с пользователем.
+
+      ВКЛЮЧИ В СВОДКУ:
+      - Основные темы обсуждения
+      - Принятые решения или договоренности  
+      - Важные предпочтения пользователя
+      - Нерешенные вопросы
+      - Когтактные данные пользователя (телефон, имя)
+
+      НЕ ВКЛЮЧАЙ:
+      - Мелкие детали
+      - Повторяющуюся информацию
+      - Техническую информацию о системе
+
+      Формат: краткий текст от 3-го лица, описывающий что обсуждалось.`;
     enabled: 'true'
-    maxLength: 200
     model: 'gpt-3.5-turbo'
 
 systemPrompt: |

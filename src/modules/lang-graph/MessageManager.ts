@@ -133,7 +133,7 @@ export default class MessageManager {
         if (this.isShuttingDown) return;
 
         try {
-            this.logger.debug(`Новое сообщение от ${message.userId} с поддержкой памяти`, {
+            this.logger.debug(`Новое сообщение от ${message.userId}`, {
                 platform: message.platform,
                 content: message.content,
                 userId: message.userId
