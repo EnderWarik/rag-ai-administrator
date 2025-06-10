@@ -6,7 +6,6 @@ import {appLogger} from "@/modules/logger/appLogger";
 import {setupGlobalErrorHandling} from "@/modules/logger/composables/setupGlobalErrorHandling";
 import {validateEnvKeys} from "@/utils/envValidator";
 import {AIConfigManager} from "@/modules/config/AIConfigManager";
-import {connectOperator, getCurrentTime} from "@/examples/functions";
 import ToolsManager from "@/modules/lang-graph/ToolsManager";
 import MessageManager from "@/modules/lang-graph/MessageManager";
 import {IInputMessageAdapter} from "@/modules/adapters/interfaces/IInputMessageAdapter";
@@ -20,6 +19,7 @@ import {ConversationService} from "@/modules/db/services/conversation/Conversati
 import {ShortTermMemory} from "@/modules/memory/short/ShortTermMemory";
 import {TelegramAdapter} from "@/modules/adapters/telegram/TelegramAdapter";
 import {ConsoleAdapter} from "@/modules/adapters/cosole/ConsoleAdapter";
+import {phone_client} from "@/examples/functions/phoneClient";
 
 dotenv.config();
 
@@ -43,8 +43,7 @@ async function main() {
 
     const toolsManager = new ToolsManager(config);
     toolsManager.registerFunctionHandlers({
-        getCurrentTime,
-        connectOperator
+        phone_client,
     });
 
 

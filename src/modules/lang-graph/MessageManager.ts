@@ -46,7 +46,7 @@ export default class MessageManager {
             this.logger.debug("Запуск графа обработки");
 
             const result = await app.invoke({
-                messages: [humanMessage],
+                currentHumanMessage: humanMessage,
                 userId: message.userId,
                 platform: message.platform
             }, config);

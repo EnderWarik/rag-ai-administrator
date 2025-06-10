@@ -7,6 +7,7 @@ import {BaseChatModel} from '@langchain/core/dist/language_models/chat_models';
 import {createLogger} from '@/modules/logger/composables/loggerHelpers';
 import {Logger} from '@/modules/logger/Logger';
 import {IShortTermMemory} from "@/modules/memory/short/interfaces/IShortTermMemory";
+import {Conversation} from "@/modules/db/entities/Conversation";
 
 export class MemoryManager {
     private logger: Logger;
@@ -37,14 +38,12 @@ export class MemoryManager {
         messages: BaseMessage[]
     ): Promise<{
         summary?: string;
-        relevantMemories: IMemoryData[];
         messageCount: number;
     }> {
         const userKey = `${platform}:${userId}`;
 
-        try {
-            await this.shortTermStorage.saveConversation({userId, platform, messages});
 
+        try {
             const allMessages = await this.shortTermStorage.getConversation({
                     userId,
                     platform,
@@ -52,6 +51,12 @@ export class MemoryManager {
                 }
             );
 
+            const recentMessages = this.config.longTerm.extractionTrigger;
+
+            if (messages.length >= recentMessages) {
+                await this.extractAndStoreLongTermMemories(userId, platform, messages);
+
+            }
 
             let summary: string | undefined;
 
@@ -63,32 +68,35 @@ export class MemoryManager {
                 await this.shortTermStorage.clearOldMessages({
                     userId,
                     platform,
-                    keepLast: Math.floor(this.config.shortTerm.summaryTrigger / 2)
+                    keepLast: 0
                 });
             }
 
-            await this.extractAndStoreLongTermMemories(userId, platform, messages);
-
-            const relevantMemories = await this.getRelevantMemories(userId, messages, platform);
 
             return {
                 summary,
-                relevantMemories,
                 messageCount: allMessages.length
             };
 
         } catch (error) {
             this.logger.error(`Ошибка обработки разговора для ${userKey}`, error as Error);
             return {
-                relevantMemories: [],
                 messageCount: 0
             };
         }
     }
 
+    async saveMessage(userId: string, platform: string, message: BaseMessage): Promise<void> {
+        try {
+            await this.shortTermStorage.saveConversation({userId, platform, messages: [message]});
+        } catch (error) {
+            this.logger.error('Ошибка сохранения сообщения', error as Error);
+        }
+    }
+
     async getContextForPrompt(userId: string, platform: string): Promise<{
         summary?: string;
-        recentMessages: any[];
+        recentMessages: Conversation[];
         relevantMemories: IMemoryData[];
     }> {
         try {
@@ -151,17 +159,27 @@ ${formattedMemories.join('\n')}
     private async generateSummary(
         userId: string,
         platform: string,
-        messages: any[]
+        messages: Conversation[]
     ): Promise<string> {
         try {
+
+            let preparedMessageToSummary = ''
+
+            const beforeSummary = await this.shortTermStorage.getSummary({userId, platform})
+
+            if (beforeSummary) {
+                preparedMessageToSummary += beforeSummary + "\n"
+            }
             const conversationText = messages
-                .map(msg => `${msg.message_type === 'human' ? 'Пользователь' : 'Ассистент'}: ${msg.content}`)
+                .map(msg => `${msg.messageType === 'human' ? 'Пользователь' : 'Ассистент'}: ${msg.content}`)
                 .join('\n');
+
+            preparedMessageToSummary += conversationText
             const systemPrompt = this.config.summary.systemPrompt
 
             const response = await this.summaryModel.invoke([
                 new SystemMessage(systemPrompt),
-                new HumanMessage(`Разговор для суммаризации:\n\n${conversationText}`)
+                new HumanMessage(`Разговор для суммаризации:\n\n${preparedMessageToSummary}`)
             ]);
 
             const summary = response.content as string;
@@ -195,7 +213,6 @@ ${formattedMemories.join('\n')}
                 platform
             );
 
-            console.log("извлеченные воспоминания ", memories)
             for (const memory of memories) {
                 await this.longTermStorage.store(memory);
             }

@@ -3,6 +3,7 @@ import {DynamicStructuredTool} from "@langchain/core/tools";
 import {IAIConfig} from "@/modules/config/interfaces/IAIConfig";
 import {createLogger} from "@/modules/logger/composables/loggerHelpers";
 import {Logger} from "@/modules/logger/Logger";
+import {EnhancedState} from "@/modules/lang-graph/GraphController";
 
 export default class ToolsManager {
     private logger: Logger
@@ -18,7 +19,7 @@ export default class ToolsManager {
         this.initializeFunctionTools();
     }
 
-    public async executeFunction(functionName: string, parameters: any): Promise<any> {
+    public async executeFunction(functionName: string, context: EnhancedState, parameters: any): Promise<any> {
         const funcConfig = this.config.functions?.find(f => f.name === functionName);
         if (!funcConfig) {
             throw new Error(`Функция ${functionName} не найдена в конфигурации`);
@@ -36,7 +37,7 @@ export default class ToolsManager {
 
         try {
             this.logger.debug(`Выполнение функции ${functionName}`, {parameters});
-            const result = await handler(parameters);
+            const result = await handler(context, parameters);
             this.logger.debug(`Функция ${functionName} выполнена успешно`, {result});
             return result;
         } catch (error) {
@@ -122,8 +123,8 @@ export default class ToolsManager {
                 name: funcConfig.name,
                 description: funcConfig.description,
                 schema: schema,
-                func: async (input) => {
-                    return await this.executeFunction(funcConfig.name, input);
+                func: async (context, input) => {
+                    return await this.executeFunction(funcConfig.name, context, input);
                 }
             });
 

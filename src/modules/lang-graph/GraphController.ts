@@ -1,5 +1,5 @@
 import {Annotation, CompiledStateGraph, END, START, StateGraph} from "@langchain/langgraph";
-import {AIMessage, BaseMessage, SystemMessage} from "@langchain/core/messages";
+import {AIMessage, BaseMessage, HumanMessage, SystemMessage} from "@langchain/core/messages";
 import {createLogger} from "@/modules/logger/composables/loggerHelpers";
 import {Logger} from "@/modules/logger/Logger";
 import {IAIConfig} from "@/modules/config/interfaces/IAIConfig";
@@ -13,6 +13,11 @@ export const EnhancedStateAnnotation = Annotation.Root({
     messages: Annotation<BaseMessage[]>({
         reducer: (x: BaseMessage[], y: BaseMessage[]) => x.concat(y),
         default: () => [],
+    }),
+
+    currentHumanMessage: Annotation<HumanMessage | null>({
+        reducer: (x: HumanMessage | null, y: HumanMessage | null) => y || x,
+        default: () => null,
     }),
 
     userId: Annotation<string>({
@@ -32,11 +37,6 @@ export const EnhancedStateAnnotation = Annotation.Root({
     memoryContext: Annotation<string>({
         reducer: (x: string, y: string) => y || x,
         default: () => "",
-    }),
-
-    shouldExtractMemories: Annotation<boolean>({
-        reducer: (x: boolean, y: boolean) => y,
-        default: () => false,
     }),
 
     shouldSummarize: Annotation<boolean>({
@@ -101,23 +101,20 @@ export class GraphController {
             const memoryExtractionNode = async (state: EnhancedState) => {
                 try {
                     if (!state.userId || !this.memoryConfig.longTerm.enabled) {
-                        return {shouldExtractMemories: false};
+                        return;
                     }
 
-                    const recentMessages = this.memoryConfig.longTerm.extractionTrigger;
 
-                    if (state.messages.length >= recentMessages) {
-                        await this.memoryManager.processConversation(
+                    if (state.currentHumanMessage) {
+                        await this.memoryManager.saveMessage(
                             state.userId,
                             state.platform,
-                            state.messages
+                            state.currentHumanMessage
                         );
                     }
 
-                    return {shouldExtractMemories: false};
                 } catch (error) {
                     this.logger.error("Ошибка в memoryExtractionNode", error as Error);
-                    return {shouldExtractMemories: false};
                 }
             };
 
@@ -127,6 +124,7 @@ export class GraphController {
                         state.userId,
                         state.platform
                     );
+
 
                     let memoryContext = "";
 
@@ -148,18 +146,40 @@ export class GraphController {
                         memoryContext
                     });
 
-                    return {memoryContext};
+                    let allMessages: BaseMessage[] = [];
+
+                    if (context.recentMessages && context.recentMessages.length > 0) {
+                        const memoryMessages = context.recentMessages.map(message => {
+                            return message.messageType === "ai"
+                                ? new AIMessage(message.content)
+                                : new HumanMessage(message.content);
+                        });
+                        allMessages = [...memoryMessages];
+                    }
+
+                    this.logger.debug("Полная история сообщений подготовлена", {
+                        userId: state.userId,
+                        hasSummary: !!context.summary,
+                        memoriesCount: context.relevantMemories.length,
+                        totalMessages: allMessages.length,
+                        memoryMessagesCount: context.recentMessages?.length || 0
+                    });
+
+                    return {
+                        memoryContext,
+                        summary: context.summary,
+                        messages: allMessages
+                    };
                 } catch (error) {
                     this.logger.error("Ошибка в memoryInjectionNode", error as Error);
                     return {memoryContext: ""};
                 }
             };
 
-            // Основной узел агента
             const agentNode = async (state: EnhancedState) => {
                 try {
 
-                    let messages = [...state.messages];
+                    const messages = [...state.messages];
 
                     //todo: вынести как вызов промпта
                     const enhancedSystemPrompt = this.baseSystemPrompt;
@@ -170,17 +190,18 @@ export class GraphController {
                         systemMessages.push(new SystemMessage(state.memoryContext))
                     }
 
-                    // if (messages.length === 0 || !(messages[0] instanceof SystemMessage)) {
-                    //     messages.unshift(new SystemMessage(enhancedSystemPrompt));
-                    // } else {
-                    //     messages[0] = new SystemMessage(enhancedSystemPrompt);
-                    // }
-
                     const response = await model.invoke([...systemMessages, ...messages]);
 
                     const shouldSummarize = this.memoryConfig.summary.enabled &&
                         messages.length >= this.memoryConfig.shortTerm.summaryTrigger;
 
+                    if (response.content) {
+                        await this.memoryManager.saveMessage(
+                            state.userId,
+                            state.platform,
+                            new AIMessage(response)
+                        );
+                    }
                     return {
                         messages: [response],
                         shouldSummarize
@@ -195,7 +216,7 @@ export class GraphController {
             };
 
             const toolNode = async (state: EnhancedState) => {
-                const lastMessage = state.messages[state.messages.length - 1];
+                const lastMessage = state.messages.at(-1);
 
                 if (!(lastMessage instanceof AIMessage) || !lastMessage.tool_calls?.length) {
                     return {messages: []};
@@ -209,7 +230,7 @@ export class GraphController {
                     if (tool) {
 
                         //todo: выработать единый формат функций
-                        const result = await tool.invoke(toolCall.args);
+                        const result = await tool.invoke(toolCall.args, state.summary);
                         const contentString = typeof result === "string" ? result : JSON.stringify(result);
 
                         toolMessages.push({
@@ -272,6 +293,7 @@ export class GraphController {
                 .addEdge(AgentNodeEnum.memoryExtraction, AgentNodeEnum.memoryInjection)
                 .addEdge(AgentNodeEnum.memoryInjection, AgentNodeEnum.agent)
 
+                //todo: проверить нужна ли нода сумаризации
                 .addConditionalEdges(AgentNodeEnum.agent, shouldContinueAfterAgent, {
                     [AgentNodeEnum.tools]: AgentNodeEnum.tools,
                     [AgentNodeEnum.summarization]: AgentNodeEnum.summarization,

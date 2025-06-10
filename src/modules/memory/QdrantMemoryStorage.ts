@@ -35,7 +35,7 @@ export class QdrantMemoryStorage implements IMemoryStorage {
 
     async store(memory: IMemoryData): Promise<void> {
         try {
-            const context = memory.metadata?.context + memory.content + " "
+            const context = memory.metadata?.context + " " + memory.content
             const embedding = await this.embeddings.embedQuery(context);
             const id = memory.id || randomUUID();
 
@@ -46,7 +46,7 @@ export class QdrantMemoryStorage implements IMemoryStorage {
                 headers,
                 body: JSON.stringify({
                     points: [{
-                        id, // Теперь это валидный UUID
+                        id,
                         vector: embedding,
                         payload: {
                             userId: memory.userId,
@@ -110,9 +110,9 @@ export class QdrantMemoryStorage implements IMemoryStorage {
 
 
             if (data.result && data.result.length > 0) {
-                console.log('Найденные записи:');
+                this.logger.debug('Найденные записи:');
                 data.result.forEach((item: any, index: number) => {
-                    console.log(`  ${index + 1}. Score: ${item.score}, Content: "${item.payload.content}"`);
+                    this.logger.debug(`  ${index + 1}. Score: ${item.score}, Content: "${item.payload.content}"`);
                 });
             }
 
