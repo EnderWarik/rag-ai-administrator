@@ -23,7 +23,7 @@ class TelegramNotificationService {
 
         this.bot = new Telegraf(botToken);
         this.superGroupChatId = chatId;
-        this.topicId = process.env.TELEGRAM_TOPIC_ID ? parseInt(process.env.TELEGRAM_TOPIC_ID) : undefined;
+        this.topicId = process.env.TELEGRAM_TOPIC_SEND_LEADS_ID ? parseInt(process.env.TELEGRAM_TOPIC_SEND_LEADS_ID) : undefined;
 
         // Логируем параметры для отладки (без токена)
         appLogger.debug("Telegram сервис инициализирован", {
@@ -85,7 +85,7 @@ class TelegramNotificationService {
 
             // Специальная обработка ошибок топиков
             if (error.message.includes('thread not found')) {
-                appLogger.error(`Топик ${this.topicId} не найден. Проверьте TELEGRAM_TOPIC_ID`);
+                appLogger.error(`Топик ${this.topicId} не найден. Проверьте TELEGRAM_TOPIC_SEND_LEADS_ID`);
                 throw new Error(`Топик ${this.topicId} не найден или был удален`);
             }
 

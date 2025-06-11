@@ -3,7 +3,6 @@ import {GraphController} from "@/modules/lang-graph/GraphController";
 import {IAIModel} from "@/modules/ai/interfaces/IAIModel";
 import {OpenAIModel} from "@/modules/ai/OpenAIModel";
 import {appLogger} from "@/modules/logger/appLogger";
-import {setupGlobalErrorHandling} from "@/modules/logger/composables/setupGlobalErrorHandling";
 import {validateEnvKeys} from "@/utils/envValidator";
 import {AIConfigManager} from "@/modules/config/AIConfigManager";
 import ToolsManager from "@/modules/lang-graph/ToolsManager";
@@ -20,30 +19,18 @@ import {TelegramAdapter} from "@/modules/adapters/telegram/TelegramAdapter";
 import {phone_client} from "@/examples/functions/phoneClient";
 import {WhatsAppAdapter} from "@/modules/adapters/whatsapp/WhatsAppAdapter";
 import {TelegramAdminService} from "@/modules/adapters/telegram/TelegramAdminService";
+import {ErrorHandler} from "@/modules/logger/ErrorHandler";
 
 dotenv.config();
 
 async function main() {
     //todo: проверить необходимость всех энвов
+
     appLogger.debug("Приложение начало работу");
     await initDataSource();
 
-    setupGlobalErrorHandling();
-
-    validateEnvKeys(["TELEGRAM_ADMIN_BOT_TOKEN", "TELEGRAM_ADMIN_GROUP_ID", "TELEGRAM_QR_TOPIC_ID"]);
-    const telegramAdminConfig = {
-        botToken: process.env.TELEGRAM_ADMIN_BOT_TOKEN!, // Отдельный бот для админки
-        adminGroupChatId: process.env.TELEGRAM_ADMIN_GROUP_ID!, // ID админ группы
-        qrCodeTopicId: parseInt(process.env.TELEGRAM_QR_TOPIC_ID || '0') || undefined, // Топик для QR кодов
-        createUserTopics: true, // Автоматически создавать топики для пользователей
-        adminUserIds: [
-            process.env.TELEGRAM_ADMIN_USER_ID!, // ID главного админа
-            // Добавьте дополнительных админов
-        ]
-    };
-
-    const telegramAdmin = new TelegramAdminService(telegramAdminConfig);
-
+    const errorHandler = new ErrorHandler();
+    errorHandler.setupGlobalErrorHandling();
 
     validateEnvKeys(["OPENAI_API_KEY", "QDRANT_URL", "QDRANT_API_KEY", "TELEGRAM_BOT_TOKEN"]);
 
@@ -100,6 +87,20 @@ async function main() {
 
     const telegramAdapter = new TelegramAdapter(process.env.TELEGRAM_BOT_TOKEN!);
 
+    validateEnvKeys(["TELEGRAM_ADMIN_BOT_TOKEN", "TELEGRAM_ADMIN_GROUP_ID", "TELEGRAM_QR_TOPIC_ID"]);
+    const telegramAdminConfig = {
+        botToken: process.env.TELEGRAM_ADMIN_BOT_TOKEN!, // Отдельный бот для админки
+        adminGroupChatId: process.env.TELEGRAM_ADMIN_GROUP_ID!, // ID админ группы
+        qrCodeTopicId: parseInt(process.env.TELEGRAM_QR_TOPIC_ID || '0') || undefined, // Топик для QR кодов
+        createUserTopics: true,
+        adminUserIds: [
+            process.env.TELEGRAM_ADMIN_USER_ID!, // ID главного админа
+            // Добавьте дополнительных админов
+        ]
+    };
+
+    const telegramAdmin = new TelegramAdminService(telegramAdminConfig);
+    await telegramAdmin.getOrCreateUserTopic("396272039", "telegram")
 
     const messageManager = new MessageManager(graph, telegramAdmin);
     const whatsappAdapter = new WhatsAppAdapter({
@@ -108,12 +109,13 @@ async function main() {
         allowedNumbers: [],
         telegramAdmin: telegramAdmin
     });
-    
+
     messageManager.registerInputAdapter(telegramAdapter);
     // messageManager.registerInputAdapter(messageService);
     messageManager.registerInputAdapter(whatsappAdapter)
-    await messageManager.startAll();
+    messageManager.startAll();
 
+    errorHandler.setManager(messageManager)
 
     appLogger.debug("Приложение успешно инициализировано");
 }

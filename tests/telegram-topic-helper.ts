@@ -152,7 +152,7 @@ async function main() {
 
     // Проверяем текущие настройки
     const chatId = process.env.TELEGRAM_SUPERGROUP_CHAT_ID;
-    const topicId = process.env.TELEGRAM_TOPIC_ID;
+    const topicId = 40;
 
     if (chatId && topicId) {
         console.log(`🔍 Проверка текущих настроек:`);

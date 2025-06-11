@@ -10,22 +10,12 @@ import * as path from 'path';
 import {TelegramAdminService} from "@/modules/adapters/telegram/TelegramAdminService";
 
 
-interface WhatsAppAdapterConfig {
-    sessionPath?: string;
-    qrCodeInTerminal?: boolean;
-    allowedNumbers?: string[];
-    puppeteerOptions?: any;
-    retryAttempts?: number;
-    retryDelay?: number;
-    telegramAdmin?: TelegramAdminService;
-}
-
 export class WhatsAppAdapter implements IInputMessageAdapter {
     public readonly platform = PlatformEnum.WHATSAPP;
     public logger: Logger;
 
     private client: Client;
-    private config: WhatsAppAdapterConfig;
+    private config: IWhatsAppAdapterConfig;
     private messageHandler?: (message: IMessage) => Promise<void>;
     private isRunning = false;
     private isReady = false;
@@ -33,7 +23,7 @@ export class WhatsAppAdapter implements IInputMessageAdapter {
     private reconnectAttempts = 0;
     private telegramAdmin?: TelegramAdminService;
 
-    constructor(config: WhatsAppAdapterConfig = {}) {
+    constructor(config: IWhatsAppAdapterConfig = {}) {
         this.logger = createLogger("WhatsAppAdapter");
         this.config = {
             sessionPath: './whatsapp-session',

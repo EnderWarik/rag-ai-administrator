@@ -2,43 +2,34 @@ import {Context, Telegraf} from 'telegraf';
 import {createLogger} from "@/modules/logger/composables/loggerHelpers";
 import {Logger} from "@/modules/logger/Logger";
 import {IMessage} from "@/modules/adapters/interfaces/IMessage";
+import * as QRCode from 'qrcode';
+import * as fs from 'fs';
+import * as path from 'path';
+import {ITelegramAdminConfig} from "@/modules/adapters/telegram/interfaces/ITelegramAdminConfig";
+import {IUserTopic} from "@/modules/adapters/telegram/interfaces/IUserTopic";
+import {IUserSession} from "@/modules/adapters/telegram/interfaces/IUserSession";
 
-interface TelegramAdminConfig {
-    botToken: string;
-    adminGroupChatId: string;
-    qrCodeTopicId?: number;
-    createUserTopics?: boolean;
-    adminUserIds?: string[]; // ID администраторов
-}
-
-interface UserTopic {
-    userId: string;
-    platform: string;
-    topicId: number;
-    topicName: string;
-    isAIMode: boolean; // true = AI обрабатывает, false = ожидает оператора
-    createdAt: Date;
-}
-
-interface UserSession {
-    userId: string;
-    platform: string;
-    userName?: string;
-    isAIMode: boolean;
-    lastActivity: Date;
-    messageCount: number;
-}
 
 export class TelegramAdminService {
     private bot: Telegraf;
     private logger: Logger;
-    private config: TelegramAdminConfig;
-    private userTopics: Map<string, UserTopic> = new Map(); // key: userId-platform
-    private userSessions: Map<string, UserSession> = new Map();
+    private config: ITelegramAdminConfig;
+    private userTopics: Map<string, IUserTopic> = new Map(); // key: userId-platform
+    private userSessions: Map<string, IUserSession> = new Map();
     private pendingOperatorUsers: Set<string> = new Set(); // Пользователи, ожидающие оператора
 
-    constructor(config: TelegramAdminConfig) {
-        this.config = config;
+    constructor(config: ITelegramAdminConfig) {
+        this.config = {
+            qrCodeSettings: {
+                width: 512,
+                margin: 2,
+                color: {
+                    dark: '#000000',
+                    light: '#FFFFFF'
+                }
+            },
+            ...config
+        };
         this.logger = createLogger("TelegramAdminService");
         this.bot = new Telegraf(config.botToken);
 
@@ -50,8 +41,7 @@ export class TelegramAdminService {
             this.bot.launch();
             this.logger.info('Telegram Admin Service запущен');
 
-            // Отправляем уведомление о запуске
-            await this.sendAdminNotification('🚀 Telegram Admin Service запущен и готов к работе!');
+            await this.sendAdminNotification('Telegram Admin Service запущен');
         } catch (error) {
             this.logger.error('Ошибка запуска Telegram Admin Service:', error as Error);
             throw error;
@@ -67,63 +57,67 @@ export class TelegramAdminService {
         }
     }
 
-    /**
-     * Отправляет QR код WhatsApp в админ группу
-     */
-    async sendQRCode(qrCodeText: string, platform: string = 'WhatsApp'): Promise<void> {
+
+    async sendQRCode(qrCodeText: string, platform: string): Promise<void> {
         try {
-            const message = `🔗 <b>QR Код для ${platform}</b>\n\n` +
-                `Отсканируйте этот код в приложении ${platform}:\n\n` +
-                `<code>${qrCodeText}</code>\n\n` +
-                `⏰ Время: ${new Date().toLocaleString('ru-RU')}`;
+
+            const qrImageBuffer = await this.generateQRCodeImage(qrCodeText);
+
+            const caption =
+                `🔗 <b>QR Код для ${platform}</b>\n\n` +
+                `📱 Отсканируйте этот код в приложении ${platform}\n` +
+                `⏰ Время: ${new Date().toLocaleString('ru-RU')}\n\n` +
+                `💡 <i>Код обновляется каждые 20 секунд</i>`;
 
             const options: any = {
-                parse_mode: 'HTML'
+                parse_mode: 'HTML',
+                caption: caption
             };
 
             if (this.config.qrCodeTopicId) {
                 options.message_thread_id = this.config.qrCodeTopicId;
             }
 
-            await this.bot.telegram.sendMessage(
+
+            await this.bot.telegram.sendPhoto(
                 this.config.adminGroupChatId,
-                message,
+                {source: qrImageBuffer},
                 options
             );
 
-            this.logger.info(`QR код для ${platform} отправлен в админ группу`);
+            this.logger.info(`QR код для ${platform} отправлен в админ группу как изображение`);
+
         } catch (error) {
             this.logger.error('Ошибка отправки QR кода:', error as Error);
+
+            // Fallback: отправляем как текст если не удалось создать изображение
+            await this.sendQRCodeAsText(qrCodeText, platform);
         }
     }
 
-    /**
-     * Создает или получает топик для пользователя
-     */
-    async getOrCreateUserTopic(userId: string, platform: string, userName?: string): Promise<UserTopic | null> {
+
+    createTopicName(userId: string, platform: string): string {
+        return `User_${userId} (${platform})`;
+    }
+
+    async getOrCreateUserTopic(userId: string, platform: string, userName?: string): Promise<IUserTopic | null> {
         const userKey = `${userId}-${platform}`;
 
-        // Проверяем, есть ли уже топик
-        if (this.userTopics.has(userKey)) {
-            return this.userTopics.get(userKey)!;
-        }
+        await this.checkTopicExists(userKey)
 
         if (!this.config.createUserTopics) {
             return null;
         }
 
         try {
-            // Создаем имя топика
-            const displayName = userName || `User_${userId.slice(-6)}`;
-            const topicName = `👤 ${displayName} (${platform})`;
+            const topicName = this.createTopicName(userId, platform)
 
-            // Создаем топик в Telegram
             const forumTopic = await this.bot.telegram.createForumTopic(
                 this.config.adminGroupChatId,
                 topicName
             );
 
-            const userTopic: UserTopic = {
+            const userTopic: IUserTopic = {
                 userId,
                 platform,
                 topicId: forumTopic.message_thread_id,
@@ -141,14 +135,20 @@ export class TelegramAdminService {
             return userTopic;
 
         } catch (error) {
-            this.logger.error(`Ошибка создания топика для пользователя ${userId}:`, error as Error);
+            this.logger.error(`Ошибка создания топика для пользователя ${userId}-${platform}-:${userName}`, error as Error);
             return null;
         }
     }
 
-    /**
-     * Логирует сообщение пользователя
-     */
+    async checkTopicExists(topicId: string): Promise<boolean> {
+        try {
+            const chat = await this.bot.telegram.getChat(topicId);
+            return true;
+        } catch (error) {
+            return false;
+        }
+    }
+
     async logUserMessage(message: IMessage): Promise<void> {
         const userTopic = await this.getOrCreateUserTopic(
             message.userId,
@@ -158,59 +158,40 @@ export class TelegramAdminService {
 
         if (!userTopic) return;
 
-        try {
-            const timestamp = message.timestamp.toLocaleString('ru-RU');
-            const messageText =
-                `👤 <b>Пользователь:</b> ${message.metadata?.userName || 'Неизвестно'}\n` +
-                `📱 <b>Платформа:</b> ${message.platform}\n` +
-                `⏰ <b>Время:</b> ${timestamp}\n\n` +
-                `💬 <b>Сообщение:</b>\n${this.escapeHtml(message.content)}`;
+        const timestamp = message.timestamp.toLocaleString('ru-RU');
+        const messageText =
+            `👤 <b>Пользователь:</b> ${message.metadata?.userName || 'Неизвестно'}\n` +
+            `📱 <b>Платформа:</b> ${message.platform}\n` +
+            `⏰ <b>Время:</b> ${timestamp}\n\n` +
+            `💬 <b>Сообщение:</b>\n${this.escapeHtml(message.content)}`;
 
-            await this.bot.telegram.sendMessage(
-                this.config.adminGroupChatId,
-                messageText,
-                {
-                    parse_mode: 'HTML',
-                    message_thread_id: userTopic.topicId
-                }
-            );
+        await this.sendMessageToTopic(
+            userTopic.topicId,
+            messageText,
+            'Ошибка логирования сообщения пользователя:'
+        );
 
-            // Обновляем сессию пользователя
-            this.updateUserSession(message);
-
-        } catch (error) {
-            this.logger.error('Ошибка логирования сообщения пользователя:', error as Error);
-        }
+        // Обновляем сессию пользователя
+        this.updateUserSession(message);
     }
 
-    /**
-     * Логирует ответ AI
-     */
     async logAIResponse(userId: string, platform: string, response: string): Promise<void> {
         const userKey = `${userId}-${platform}`;
         const userTopic = this.userTopics.get(userKey);
 
         if (!userTopic) return;
 
-        try {
-            const timestamp = new Date().toLocaleString('ru-RU');
-            const messageText =
-                `🤖 <b>AI Ответ:</b>\n` +
-                `⏰ <b>Время:</b> ${timestamp}\n\n` +
-                `${this.escapeHtml(response)}`;
+        const timestamp = new Date().toLocaleString('ru-RU');
+        const messageText =
+            `🤖 <b>AI Ответ:</b>\n` +
+            `⏰ <b>Время:</b> ${timestamp}\n\n` +
+            `${this.escapeHtml(response)}`;
 
-            await this.bot.telegram.sendMessage(
-                this.config.adminGroupChatId,
-                messageText,
-                {
-                    parse_mode: 'HTML',
-                    message_thread_id: userTopic.topicId
-                }
-            );
-
-        } catch (error) {
-            this.logger.error('Ошибка логирования ответа AI:', error as Error);
-        }
+        await this.sendMessageToTopic(
+            userTopic.topicId,
+            messageText,
+            'Ошибка логирования ответа AI:'
+        );
     }
 
     /**
@@ -323,10 +304,115 @@ export class TelegramAdminService {
         };
     }
 
+
+    private async sendMessageToTopic(
+        topicId: number,
+        messageText: string,
+        errorContext: string
+    ): Promise<void> {
+        try {
+            await this.bot.telegram.sendMessage(
+                this.config.adminGroupChatId,
+                messageText,
+                {
+                    parse_mode: 'HTML',
+                    message_thread_id: topicId
+                }
+            );
+        } catch (error) {
+            this.logger.error(errorContext, error as Error);
+        }
+    }
+
+    private async saveQRCodeImage(qrImageBuffer: Buffer, platform: string): Promise<string> {
+        try {
+            const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+            const filename = `qr-${platform.toLowerCase()}-${timestamp}.png`;
+            const qrDir = './qr-codes';
+
+            // Создаем папку если не существует
+            if (!fs.existsSync(qrDir)) {
+                fs.mkdirSync(qrDir, {recursive: true});
+            }
+
+            const qrImagePath = path.join(qrDir, filename);
+            fs.writeFileSync(qrImagePath, qrImageBuffer);
+
+            this.logger.info(`QR код сохранен: ${qrImagePath}`);
+            return qrImagePath;
+
+        } catch (error) {
+            this.logger.error('Ошибка сохранения QR кода:', error as Error);
+            throw error;
+        }
+    }
+
+    /**
+     * Fallback: отправляет QR код как текст
+     */
+    private async sendQRCodeAsText(qrCodeText: string, platform: string): Promise<void> {
+        try {
+            const message =
+                `🔗 <b>QR Код для ${platform}</b>\n\n` +
+                `⚠️ <i>Не удалось создать изображение, отправляем как текст</i>\n\n` +
+                `Отсканируйте этот код в приложении ${platform}:\n\n` +
+                `<code>${this.escapeHtml(qrCodeText)}</code>\n\n` +
+                `⏰ Время: ${new Date().toLocaleString('ru-RU')}`;
+
+            const options: any = {
+                parse_mode: 'HTML'
+            };
+
+            if (this.config.qrCodeTopicId) {
+                options.message_thread_id = this.config.qrCodeTopicId;
+            }
+
+            await this.bot.telegram.sendMessage(
+                this.config.adminGroupChatId,
+                message,
+                options
+            );
+
+            this.logger.info(`QR код для ${platform} отправлен как текст (fallback)`);
+
+        } catch (error) {
+            this.logger.error('Ошибка отправки QR кода как текста:', error as Error);
+        }
+    }
+
+    private async generateQRCodeImage(qrCodeText: string): Promise<Buffer> {
+        try {
+            const qrOptions = {
+                width: this.config.qrCodeSettings?.width || 512,
+                margin: this.config.qrCodeSettings?.margin || 2,
+                color: this.config.qrCodeSettings?.color || {
+                    dark: '#000000',
+                    light: '#FFFFFF'
+                },
+                errorCorrectionLevel: 'M' as const,
+                type: 'png' as const
+            };
+
+            // Создаем QR код как PNG buffer
+            const qrImageBuffer = await QRCode.toBuffer(qrCodeText, qrOptions);
+
+            this.logger.debug('QR код создан как изображение', {
+                size: qrImageBuffer.length,
+                width: qrOptions.width
+            });
+
+            return qrImageBuffer;
+
+        } catch (error) {
+            this.logger.error('Ошибка создания QR кода как изображения:', error as Error);
+            throw error;
+        }
+    }
+
     /**
      * Отправляет уведомление о смене режима
      */
-    private async sendModeChangeNotification(userTopic: UserTopic, mode: 'ai' | 'operator'): Promise<void> {
+    private async sendModeChangeNotification(userTopic: IUserTopic, mode: 'ai' | 'operator'): Promise<void> {
         try {
             const modeText = mode === 'ai' ? '🤖 AI режим' : '👨‍💼 Режим оператора';
             const message = `🔄 <b>Смена режима:</b> ${modeText}\n⏰ <b>Время:</b> ${new Date().toLocaleString('ru-RU')}`;
@@ -502,7 +588,7 @@ export class TelegramAdminService {
     /**
      * Отправка приветственного сообщения в топик
      */
-    private async sendWelcomeMessage(userTopic: UserTopic): Promise<void> {
+    private async sendWelcomeMessage(userTopic: IUserTopic): Promise<void> {
         const message =
             `👋 <b>Новый пользователь</b>\n\n` +
             `👤 <b>ID:</b> ${userTopic.userId}\n` +
