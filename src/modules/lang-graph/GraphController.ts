@@ -111,6 +111,8 @@ export class GraphController {
                             state.platform,
                             state.currentHumanMessage
                         );
+
+                        this.toolsManager
                     }
 
                 } catch (error) {
@@ -222,26 +224,32 @@ export class GraphController {
                     return {messages: []};
                 }
 
-                this.toolsManager.setCurrentContext(state);
+                // this.toolsManager.setCurrentContext(state);
 
                 const tools = this.toolsManager.getFunctionTools();
                 const toolMessages = [];
 
                 for (const toolCall of lastMessage.tool_calls) {
-                    const tool = tools.find(t => t.name === toolCall.name);
-                    if (tool) {
+                    // const tool = tools.find(t => t.name === toolCall.name);
+                    // if (tool) {
 
-                        //todo: выработать единый формат функций
-                        const result = await tool.invoke(toolCall.args, state.summary);
-                        const contentString = typeof result === "string" ? result : JSON.stringify(result);
+                    //todo: выработать единый формат функций
+                    const result = await this.toolsManager.executeFunction(
+                        toolCall.name,
+                        toolCall.args,
+                        state
+                    );
 
-                        toolMessages.push({
-                            tool_call_id: toolCall.id,
-                            content: contentString,
-                            name: toolCall.name,
-                            type: "tool" as const
-                        });
-                    }
+                    const contentString = typeof result === "string" ? result : JSON.stringify(result);
+
+
+                    toolMessages.push({
+                        tool_call_id: toolCall.id,
+                        content: contentString,
+                        name: toolCall.name,
+                        type: "tool" as const
+                    });
+                    // }
                 }
 
                 return {messages: toolMessages};

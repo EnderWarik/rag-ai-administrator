@@ -12,8 +12,8 @@ export default class ToolsManager {
     private functionHandlers: Map<string, Function> = new Map();
     private functionTools: Map<string, DynamicStructuredTool> = new Map();
 
-    //todo: проверить, чтобы не перекликалось с другими юзерамм
-    private currentContext: EnhancedState;
+    // //todo: проверить, чтобы не перекликалось с другими юзерамм
+    // private currentContext: EnhancedState;
 
     constructor(config: IAIConfig) {
         this.logger = createLogger("ToolsManager");
@@ -62,9 +62,9 @@ export default class ToolsManager {
         return Array.from(this.functionTools.values());
     }
 
-    public setCurrentContext(context: EnhancedState): void {
-        this.currentContext = context;
-    }
+    // public setCurrentContext(context: EnhancedState): void {
+    //     this.currentContext = context;
+    // }
 
     private initializeFunctionTools(): void {
         if (!this.config.functions) return;
@@ -128,7 +128,7 @@ export default class ToolsManager {
                 description: funcConfig.description,
                 schema: schema,
                 func: async (input) => {
-                    return await this.executeFunction(funcConfig.name, input, this.currentContext);
+                    return await this.executeFunction(funcConfig.name, input);
                 }
             });
 
