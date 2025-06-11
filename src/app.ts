@@ -8,7 +8,6 @@ import {validateEnvKeys} from "@/utils/envValidator";
 import {AIConfigManager} from "@/modules/config/AIConfigManager";
 import ToolsManager from "@/modules/lang-graph/ToolsManager";
 import MessageManager from "@/modules/lang-graph/MessageManager";
-import {IInputMessageAdapter} from "@/modules/adapters/interfaces/IInputMessageAdapter";
 import PromptGenerator from "@/modules/lang-graph/PromptGenerator";
 import {MemoryExtractor} from "@/modules/memory/MemoryExtractor";
 import {MemoryManager} from "@/modules/memory/MemoryManager";
@@ -18,8 +17,8 @@ import {SummaryService} from "@/modules/db/services/summary/SummaryService";
 import {ConversationService} from "@/modules/db/services/conversation/ConversationService";
 import {ShortTermMemory} from "@/modules/memory/short/ShortTermMemory";
 import {TelegramAdapter} from "@/modules/adapters/telegram/TelegramAdapter";
-import {ConsoleAdapter} from "@/modules/adapters/cosole/ConsoleAdapter";
 import {phone_client} from "@/examples/functions/phoneClient";
+import {WhatsAppAdapter} from "@/modules/adapters/whatsapp/WhatsAppAdapter";
 
 dotenv.config();
 
@@ -35,7 +34,7 @@ async function main() {
     const configManager = new AIConfigManager(process.env.AI_CONFIG_PATH);
     const config = configManager.getConfig()
 
-    const messageService: IInputMessageAdapter = new ConsoleAdapter();
+    // const messageService: IInputMessageAdapter = new ConsoleAdapter();
 
     //todo: продумать смену openai
     const aiModel: IAIModel = new OpenAIModel(process.env.OPENAI_API_KEY!, config);
@@ -86,8 +85,27 @@ async function main() {
 
     const telegramAdapter = new TelegramAdapter(process.env.TELEGRAM_BOT_TOKEN!);
 
+    const whatsappAdapter = new WhatsAppAdapter({
+        sessionPath: './whatsapp-session',
+        qrCodeInTerminal: true,
+        allowedNumbers: [
+            // Добавьте разрешенные номера (опционально)
+            // '+79123456789',
+            // '+79987654321'
+        ],
+        puppeteerOptions: {
+            headless: true,
+            args: [
+                '--no-sandbox',
+                '--disable-setuid-sandbox',
+                '--disable-dev-shm-usage'
+            ]
+        }
+    });
+
     messageManager.registerInputAdapter(telegramAdapter);
-    messageManager.registerInputAdapter(messageService);
+    // messageManager.registerInputAdapter(messageService);
+    messageManager.registerInputAdapter(whatsappAdapter)
     await messageManager.startAll();
 
 
