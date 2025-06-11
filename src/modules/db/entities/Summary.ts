@@ -1,17 +1,11 @@
-import {Column, Entity, Index, PrimaryGeneratedColumn, Unique, UpdateDateColumn,} from 'typeorm';
+import {Column, Entity, Index, PrimaryGeneratedColumn, Unique, UpdateDateColumn} from 'typeorm';
 
 @Entity({name: 'summaries'})
-@Unique(['userId', 'platform'])
-@Index(['userId', 'platform'])
+@Unique(['userId'])
+@Index(['userId'])
 export class Summary {
     @PrimaryGeneratedColumn()
     id!: number;
-
-    @Column({name: 'user_id', type: 'varchar', length: 255})
-    userId!: string;
-
-    @Column({type: 'varchar', length: 100})
-    platform!: string;
 
     @Column({type: 'text'})
     summary!: string;
@@ -21,4 +15,8 @@ export class Summary {
 
     @UpdateDateColumn({type: 'timestamptz', name: 'updated_at'})
     updatedAt!: Date;
+
+
+    @Column({name: 'user_id', type: 'varchar', length: 255})
+    userId!: string;
 }

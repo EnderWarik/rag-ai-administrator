@@ -1,16 +1,10 @@
-import {Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn,} from 'typeorm';
+import {Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn} from 'typeorm';
 
 @Entity({name: 'conversations'})
-@Index(['userId', 'platform', 'timestamp'])
+@Index(['userId'])
 export class Conversation {
     @PrimaryGeneratedColumn()
     id!: number;
-
-    @Column({name: 'user_id', type: 'varchar', length: 255})
-    userId!: string;
-
-    @Column({type: 'varchar', length: 100})
-    platform!: string;
 
     @Column({name: 'message_type', type: 'varchar', length: 20})
     messageType!: 'human' | 'ai';
@@ -26,4 +20,7 @@ export class Conversation {
         default: {},
     })
     metadata!: Record<string, any>;
+
+    @Column({name: 'user_id', type: 'varchar', length: 255})
+    userId!: string;
 }
