@@ -19,6 +19,7 @@ import {ShortTermMemory} from "@/modules/memory/short/ShortTermMemory";
 import {TelegramAdapter} from "@/modules/adapters/telegram/TelegramAdapter";
 import {phone_client} from "@/examples/functions/phoneClient";
 import {WhatsAppAdapter} from "@/modules/adapters/whatsapp/WhatsAppAdapter";
+import {TelegramAdminService} from "@/modules/adapters/telegram/TelegramAdminService";
 
 dotenv.config();
 
@@ -28,6 +29,21 @@ async function main() {
     await initDataSource();
 
     setupGlobalErrorHandling();
+
+    validateEnvKeys(["TELEGRAM_ADMIN_BOT_TOKEN", "TELEGRAM_ADMIN_GROUP_ID", "TELEGRAM_QR_TOPIC_ID"]);
+    const telegramAdminConfig = {
+        botToken: process.env.TELEGRAM_ADMIN_BOT_TOKEN!, // Отдельный бот для админки
+        adminGroupChatId: process.env.TELEGRAM_ADMIN_GROUP_ID!, // ID админ группы
+        qrCodeTopicId: parseInt(process.env.TELEGRAM_QR_TOPIC_ID || '0') || undefined, // Топик для QR кодов
+        createUserTopics: true, // Автоматически создавать топики для пользователей
+        adminUserIds: [
+            process.env.TELEGRAM_ADMIN_USER_ID!, // ID главного админа
+            // Добавьте дополнительных админов
+        ]
+    };
+
+    const telegramAdmin = new TelegramAdminService(telegramAdminConfig);
+
 
     validateEnvKeys(["OPENAI_API_KEY", "QDRANT_URL", "QDRANT_API_KEY", "TELEGRAM_BOT_TOKEN"]);
 
@@ -80,29 +96,19 @@ async function main() {
 
 
     const graph = controller.getGraphPromise()
-    const messageManager = new MessageManager(graph);
 
 
     const telegramAdapter = new TelegramAdapter(process.env.TELEGRAM_BOT_TOKEN!);
 
+
+    const messageManager = new MessageManager(graph, telegramAdmin);
     const whatsappAdapter = new WhatsAppAdapter({
         sessionPath: './whatsapp-session',
         qrCodeInTerminal: true,
-        allowedNumbers: [
-            // Добавьте разрешенные номера (опционально)
-            // '+79123456789',
-            // '+79987654321'
-        ],
-        puppeteerOptions: {
-            headless: true,
-            args: [
-                '--no-sandbox',
-                '--disable-setuid-sandbox',
-                '--disable-dev-shm-usage'
-            ]
-        }
+        allowedNumbers: [],
+        telegramAdmin: telegramAdmin
     });
-
+    
     messageManager.registerInputAdapter(telegramAdapter);
     // messageManager.registerInputAdapter(messageService);
     messageManager.registerInputAdapter(whatsappAdapter)
