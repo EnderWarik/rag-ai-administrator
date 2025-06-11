@@ -7,7 +7,7 @@ model:
 memory:
   shortTerm:
     maxMessages: 50
-    summaryTrigger: 10
+    summaryTrigger: 20
     dbPath: './data/futurist_memory.db'
   longTerm:
     enabled: 'true'
@@ -15,7 +15,7 @@ memory:
     vectorDbApiKey: process.env.QDRANT_API_KEY!
     embeddingModel: 'text-embedding-3-small'
     maxMemories: 500
-    extractionTrigger: 10
+    extractionTrigger: 20
   summary:
     systemPrompt: |
       `Ты создаешь краткие сводки разговоров для ИИ-менеджера Майка от компании Futurist.

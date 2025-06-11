@@ -24,27 +24,105 @@ class TelegramNotificationService {
         this.bot = new Telegraf(botToken);
         this.superGroupChatId = chatId;
         this.topicId = process.env.TELEGRAM_TOPIC_ID ? parseInt(process.env.TELEGRAM_TOPIC_ID) : undefined;
+
+        // Логируем параметры для отладки (без токена)
+        appLogger.debug("Telegram сервис инициализирован", {
+            chatId: this.superGroupChatId,
+            topicId: this.topicId,
+            hasToken: !!botToken
+        });
     }
 
     async sendLeadNotification(summary: string | undefined, params: PhoneClientParams): Promise<void> {
-        let message = this.formatLeadMessage(params);
+        try {
+            // Проверяем доступность бота
+            await this.verifyBotAccess();
 
-        message += summary
-        const messageOptions: any = {
-            parse_mode: 'HTML',
-            disable_web_page_preview: true
-        };
+            let message = this.formatLeadMessage(params);
 
-        console.log("отправка сообщения", message)
-        if (this.topicId) {
-            messageOptions.message_thread_id = this.topicId;
+            if (summary) {
+                message += `\n\n📋 <b>Контекст разговора:</b>\n${this.escapeHtml(summary)}`;
+            }
+
+            const messageOptions: any = {
+                parse_mode: 'HTML',
+                disable_web_page_preview: true
+            };
+
+            appLogger.debug("Отправка сообщения в Telegram", {
+                chatId: this.superGroupChatId,
+                topicId: this.topicId,
+                messageLength: message.length,
+                willSendToTopic: !!this.topicId
+            });
+
+            // Добавляем Topic ID если он указан
+            if (this.topicId) {
+                messageOptions.message_thread_id = this.topicId;
+                appLogger.debug(`Сообщение будет отправлено в топик ${this.topicId}`);
+            } else {
+                appLogger.debug("Сообщение будет отправлено в основной чат (без топика)");
+            }
+
+            const result = await this.bot.telegram.sendMessage(
+                this.superGroupChatId,
+                message,
+                messageOptions
+            );
+
+            appLogger.info("Сообщение успешно отправлено в Telegram", {
+                messageId: result.message_id,
+                chatId: result.chat.id,
+                topicUsed: !!this.topicId
+            });
+
+        } catch (error) {
+            appLogger.error("Ошибка отправки в Telegram", error as Error, {
+                chatId: this.superGroupChatId,
+                topicId: this.topicId,
+                errorMessage: error.message
+            });
+
+            // Специальная обработка ошибок топиков
+            if (error.message.includes('thread not found')) {
+                appLogger.error(`Топик ${this.topicId} не найден. Проверьте TELEGRAM_TOPIC_ID`);
+                throw new Error(`Топик ${this.topicId} не найден или был удален`);
+            }
+
+            // Пробрасываем ошибку дальше для обработки в основной функции
+            throw error;
         }
+    }
 
-        await this.bot.telegram.sendMessage(
-            this.superGroupChatId,
-            message,
-            messageOptions
-        );
+    private async verifyBotAccess(): Promise<void> {
+        try {
+            // Проверяем, что бот работает
+            const botInfo = await this.bot.telegram.getMe();
+            appLogger.debug("Бот информация", {
+                username: botInfo.username,
+                id: botInfo.id
+            });
+
+            // Пробуем получить информацию о чате
+            const chatInfo = await this.bot.telegram.getChat(this.superGroupChatId);
+            appLogger.debug("Информация о чате", {
+                chatType: chatInfo.type,
+                chatTitle: 'title' in chatInfo ? chatInfo.title : 'N/A',
+                chatId: this.superGroupChatId
+            });
+
+        } catch (error) {
+            appLogger.error("Ошибка проверки доступа бота", error as Error);
+
+            if (error.message.includes('chat not found')) {
+                throw new Error(`Чат ${this.superGroupChatId} не найден. Убедитесь, что:
+                1. Chat ID указан правильно
+                2. Бот добавлен в группу/супергруппу
+                3. Бот имеет права на отправку сообщений`);
+            }
+
+            throw error;
+        }
     }
 
     private formatLeadMessage(params: PhoneClientParams): string {
@@ -83,7 +161,9 @@ const phone_client = traceable(
     async (context: EnhancedState, params: PhoneClientParams) => {
         appLogger.debug("Обработка лида от Майка", {
             userName: params.userName,
-            userPhone: params.userPhone
+            userPhone: params.userPhone,
+            hasContext: !!context,
+            hasSummary: !!context.summary
         });
 
         try {

@@ -62,13 +62,15 @@ export class MemoryManager {
 
             if (this.config.summary.enabled &&
                 allMessages.length >= this.config.shortTerm.summaryTrigger) {
-                summary = await this.generateSummary(userId, platform, allMessages);
+                const halfTrigger = Math.floor(this.config.shortTerm.summaryTrigger / 2)
+                const slicedMessages = allMessages.slice(0, halfTrigger)
+                summary = await this.generateSummary(userId, platform, slicedMessages);
                 await this.shortTermStorage.updateSummary({userId, platform, summary});
 
                 await this.shortTermStorage.clearOldMessages({
                     userId,
                     platform,
-                    keepLast: 0
+                    keepLast: Math.floor(this.config.shortTerm.summaryTrigger / 2)
                 });
             }
 

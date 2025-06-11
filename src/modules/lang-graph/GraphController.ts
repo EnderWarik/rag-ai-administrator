@@ -222,6 +222,8 @@ export class GraphController {
                     return {messages: []};
                 }
 
+                this.toolsManager.setCurrentContext(state);
+
                 const tools = this.toolsManager.getFunctionTools();
                 const toolMessages = [];
 

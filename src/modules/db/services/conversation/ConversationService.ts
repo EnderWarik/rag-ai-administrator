@@ -58,13 +58,14 @@ export class ConversationService implements IConversationService {
 
         if (allMessages.length <= keepLast) return 0;
 
-        // const keepIds = allMessages.slice(0, keepLast).map(msg => msg.id);
+        const keepIds = allMessages.slice(0, keepLast).map(msg => msg.id);
 
         const result = await this.repository
             .createQueryBuilder()
             .delete()
             .where('userId = :userId', {userId})
             .andWhere('platform = :platform', {platform})
+            .andWhere('id NOT IN (:...keepIds)', {keepIds})
             .execute();
 
         const deletedCount = result.affected || 0;

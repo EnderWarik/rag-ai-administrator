@@ -9,9 +9,11 @@ export default class ToolsManager {
     private logger: Logger
     private config: IAIConfig;
 
-
     private functionHandlers: Map<string, Function> = new Map();
     private functionTools: Map<string, DynamicStructuredTool> = new Map();
+
+    //todo: проверить, чтобы не перекликалось с другими юзерамм
+    private currentContext: EnhancedState;
 
     constructor(config: IAIConfig) {
         this.logger = createLogger("ToolsManager");
@@ -19,7 +21,7 @@ export default class ToolsManager {
         this.initializeFunctionTools();
     }
 
-    public async executeFunction(functionName: string, context: EnhancedState, parameters: any): Promise<any> {
+    public async executeFunction(functionName: string, parameters: any, context: EnhancedState): Promise<any> {
         const funcConfig = this.config.functions?.find(f => f.name === functionName);
         if (!funcConfig) {
             throw new Error(`Функция ${functionName} не найдена в конфигурации`);
@@ -28,7 +30,6 @@ export default class ToolsManager {
         const handler = this.functionHandlers.get(funcConfig.name);
         if (!handler) {
             this.logger.warn(`Обработчик для функции ${functionName} не найден`);
-            //todo: для чего такой ответ?
             return {
                 error: `Функция ${functionName} не реализована`,
                 mockResponse: true
@@ -61,6 +62,10 @@ export default class ToolsManager {
         return Array.from(this.functionTools.values());
     }
 
+    public setCurrentContext(context: EnhancedState): void {
+        this.currentContext = context;
+    }
+
     private initializeFunctionTools(): void {
         if (!this.config.functions) return;
 
@@ -75,7 +80,6 @@ export default class ToolsManager {
                 switch (param.type) {
                     case 'string':
                         zodType = z.string();
-                        //todo: проверить валидацию
                         if (param.format === 'phone') {
                             zodType = zodType.regex(/^\+?[0-9]{10,15}$/);
                         } else if (param.format === 'email') {
@@ -123,14 +127,12 @@ export default class ToolsManager {
                 name: funcConfig.name,
                 description: funcConfig.description,
                 schema: schema,
-                func: async (context, input) => {
-                    return await this.executeFunction(funcConfig.name, context, input);
+                func: async (input) => {
+                    return await this.executeFunction(funcConfig.name, input, this.currentContext);
                 }
             });
 
             this.functionTools.set(funcConfig.name, tool);
         }
-
     }
-
 }
