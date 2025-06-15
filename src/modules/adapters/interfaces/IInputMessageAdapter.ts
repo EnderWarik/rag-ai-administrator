@@ -12,4 +12,6 @@ export interface IInputMessageAdapter {
     sendMessage(userId: string, content: string, options?: any): Promise<void>;
 
     onMessage(handler: (message: IMessage) => Promise<void>): void;
+
+    onQRCode?(handler: (qr: string) => void): void;
 }

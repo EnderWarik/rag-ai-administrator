@@ -8,20 +8,19 @@ import * as qrcode from 'qrcode-terminal';
 import * as fs from 'fs';
 import * as path from 'path';
 import {IWhatsAppAdapterConfig} from "@/modules/adapters/whatsapp/interfaces/IWhatsAppAdapterConfig";
-import {IAdminService} from "@/modules/adapters/interfaces/IAdminService";
 import {LoggerFactory} from "@/modules/logger/LoggerFactory";
 
 
 export class WhatsAppAdapter implements IInputMessageAdapter {
     public readonly platform = PlatformEnum.WHATSAPP;
     public logger: Logger;
-    private telegramAdmin: IAdminService;
     private client: Client;
     private config: IWhatsAppAdapterConfig;
     private messageHandler?: (message: IMessage) => Promise<void>;
     private isRunning = false;
     private isReady = false;
     private reconnectAttempts = 0;
+    private qrHandler?: (qr: string) => void;
 
     constructor(config: IWhatsAppAdapterConfig) {
         this.logger = LoggerFactory.createWithAdminNotifier("WhatsAppAdapter");
@@ -33,8 +32,11 @@ export class WhatsAppAdapter implements IInputMessageAdapter {
             ...config
         };
 
-        this.telegramAdmin = config.telegramAdmin;
         this.initializeClient();
+    }
+
+    onQRCode(handler: (qr: string) => void) {
+        this.qrHandler = handler;
     }
 
     async start(): Promise<void> {
@@ -225,9 +227,7 @@ export class WhatsAppAdapter implements IInputMessageAdapter {
                 qrcode.generate(qr, {small: true});
             }
 
-            if (this.telegramAdmin) {
-                await this.telegramAdmin.sendQRCode(qr, PlatformEnum.WHATSAPP);
-            }
+            if (this.qrHandler) this.qrHandler(qr);
 
             this.saveQRCode(qr);
         });

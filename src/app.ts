@@ -112,7 +112,6 @@ async function main() {
         sessionPath: './whatsapp-session',
         qrCodeInTerminal: true,
         allowedNumbers: [],
-        telegramAdmin: telegramAdmin
     });
 
     messageManager.registerInputAdapter(telegramAdapter);
