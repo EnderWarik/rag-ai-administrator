@@ -1,9 +1,9 @@
 import {z} from "zod";
 import {DynamicStructuredTool} from "@langchain/core/tools";
 import {IAIConfig} from "@/modules/config/interfaces/IAIConfig";
-import {createLogger} from "@/modules/logger/composables/loggerHelpers";
 import {Logger} from "@/modules/logger/Logger";
 import {EnhancedState} from "@/modules/lang-graph/GraphController";
+import {LoggerFactory} from "@/modules/logger/LoggerFactory";
 
 export default class ToolsManager {
     private logger: Logger
@@ -16,7 +16,7 @@ export default class ToolsManager {
     // private currentContext: EnhancedState;
 
     constructor(config: IAIConfig) {
-        this.logger = createLogger("ToolsManager");
+        this.logger = LoggerFactory.createWithAdminNotifier("ToolsManager");
         this.config = config;
         this.initializeFunctionTools();
     }

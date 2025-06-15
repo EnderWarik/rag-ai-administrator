@@ -2,8 +2,8 @@ import {Telegraf} from 'telegraf';
 import {IInputMessageAdapter} from "@/modules/adapters/interfaces/IInputMessageAdapter";
 import {IMessage, MessageEnum} from "@/modules/adapters/interfaces/IMessage";
 import {Logger} from "@/modules/logger/Logger";
-import {createLogger} from "@/modules/logger/composables/loggerHelpers";
 import {v4 as uuidv4} from 'uuid';
+import {LoggerFactory} from "@/modules/logger/LoggerFactory";
 
 export class TelegramAdapter implements IInputMessageAdapter {
     public readonly platform = 'telegram';
@@ -15,7 +15,7 @@ export class TelegramAdapter implements IInputMessageAdapter {
     private launchPromise?: Promise<void>;
 
     constructor(token: string) {
-        this.logger = createLogger("TelegramAdapter");
+        this.logger = LoggerFactory.createWithAdminNotifier("TelegramAdapter");
         this.bot = new Telegraf(token);
         this.setupHandlers();
     }
@@ -86,7 +86,7 @@ export class TelegramAdapter implements IInputMessageAdapter {
                 userId: ctx.from.id.toString(),
                 chatId: ctx.chat.id.toString(),
                 content: ctx.message.text,
-                timestamp: new Date(),
+                timeSend: new Date(),
                 metadata: {
                     userName: ctx.from.username,
                     fullName: (ctx.from.first_name + ctx.from.last_name) || 'Аноним',

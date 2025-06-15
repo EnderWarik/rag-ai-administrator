@@ -3,7 +3,7 @@ import {LogLevelEnum} from "@/modules/logger/enums/LogLevelEnum";
 import {ILogContext} from "@/modules/logger/interfaces/ILogContext";
 
 export class Logger {
-    private config: ILoggerConfig;
+    protected config: ILoggerConfig;
     private readonly colors = {
         reset: '\x1b[0m',
         red: '\x1b[31m',
@@ -92,7 +92,7 @@ export class Logger {
         }
 
         const logEntry: ILogContext = {
-            timestamp: this.getTimestamp(),
+            timeSend: this.getTimestamp(),
             level: LogLevelEnum[level],
             service: this.config.service,
             message,
@@ -115,10 +115,10 @@ export class Logger {
         }
 
         const levelLabel = this.getLevelLabel(level);
-        const timestamp = this.colorize(logEntry.timestamp, this.colors.gray);
+        const timeSend = this.colorize(logEntry.timeSend, this.colors.gray);
         const service = this.colorize(`[${this.config.service}]`, this.colors.green);
 
-        let logLine = `${timestamp} ${levelLabel} ${service} ${message}`;
+        let logLine = `${timeSend} ${levelLabel} ${service} ${message}`;
 
         const contextKeys = Object.keys(context);
         if (contextKeys.length > 0) {

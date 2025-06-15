@@ -1,42 +1,39 @@
 import {Client, LocalAuth, Message} from 'whatsapp-web.js';
 import {IInputMessageAdapter} from "@/modules/adapters/interfaces/IInputMessageAdapter";
 import {IMessage, MessageEnum, PlatformEnum} from "@/modules/adapters/interfaces/IMessage";
-import {createLogger} from "@/modules/logger/composables/loggerHelpers";
 import {Logger} from "@/modules/logger/Logger";
 import {v4 as uuidv4} from 'uuid';
+// @ts-ignore
 import * as qrcode from 'qrcode-terminal';
 import * as fs from 'fs';
 import * as path from 'path';
-import {TelegramAdminService} from "@/modules/adapters/telegram/TelegramAdminService";
+import {IWhatsAppAdapterConfig} from "@/modules/adapters/whatsapp/interfaces/IWhatsAppAdapterConfig";
+import {IAdminService} from "@/modules/adapters/interfaces/IAdminService";
+import {LoggerFactory} from "@/modules/logger/LoggerFactory";
 
 
 export class WhatsAppAdapter implements IInputMessageAdapter {
     public readonly platform = PlatformEnum.WHATSAPP;
     public logger: Logger;
-
+    private telegramAdmin: IAdminService;
     private client: Client;
     private config: IWhatsAppAdapterConfig;
     private messageHandler?: (message: IMessage) => Promise<void>;
     private isRunning = false;
     private isReady = false;
-    private allowedNumbers: Set<string>;
     private reconnectAttempts = 0;
-    private telegramAdmin?: TelegramAdminService;
 
-    constructor(config: IWhatsAppAdapterConfig = {}) {
-        this.logger = createLogger("WhatsAppAdapter");
+    constructor(config: IWhatsAppAdapterConfig) {
+        this.logger = LoggerFactory.createWithAdminNotifier("WhatsAppAdapter");
         this.config = {
             sessionPath: './whatsapp-session',
             qrCodeInTerminal: true,
-            allowedNumbers: [],
             retryAttempts: 3,
             retryDelay: 5000,
             ...config
         };
 
-        this.allowedNumbers = new Set(this.config.allowedNumbers || []);
         this.telegramAdmin = config.telegramAdmin;
-
         this.initializeClient();
     }
 
@@ -62,15 +59,6 @@ export class WhatsAppAdapter implements IInputMessageAdapter {
             this.isReady = false;
             this.logger.info("[stop] WhatsAppAdapter успешно остановлен");
 
-            // Уведомляем админов об остановке
-            if (this.telegramAdmin) {
-                await this.telegramAdmin.logTechnicalInfo(
-                    'system',
-                    'whatsapp',
-                    'shutdown',
-                    {message: 'WhatsApp адаптер остановлен', timestamp: new Date()}
-                );
-            }
         } catch (error) {
             this.logger.error('Ошибка остановки WhatsApp клиента:', error as Error);
             throw error;
@@ -78,12 +66,6 @@ export class WhatsAppAdapter implements IInputMessageAdapter {
     }
 
     async sendMessage(userId: string, content: string, options?: any): Promise<void> {
-        // Проверяем, не должен ли пользователь обрабатываться оператором
-        if (this.telegramAdmin?.isUserWaitingForOperator(userId, this.platform)) {
-            this.logger.info(`Пользователь ${userId} ожидает оператора, сообщение не отправлено`);
-            return;
-        }
-
         if (!this.isRunning || !this.isReady) {
             this.logger.warn("[sendMessage] Невозможно отправить сообщение, адаптер не готов");
             return;
@@ -109,24 +91,9 @@ export class WhatsAppAdapter implements IInputMessageAdapter {
                 await this.client.sendMessage(chatId, content);
             }
 
-            // Логируем ответ AI в Telegram
-            if (this.telegramAdmin) {
-                await this.telegramAdmin.logAIResponse(userId, this.platform, content);
-            }
-
             this.logger.debug(`[sendMessage] Сообщение отправлено пользователю ${userId}`);
         } catch (error) {
             this.logger.error(`[sendMessage] Ошибка отправки сообщения пользователю ${userId}`, error as Error);
-
-            // Логируем ошибку в Telegram
-            if (this.telegramAdmin) {
-                await this.telegramAdmin.logTechnicalInfo(
-                    userId,
-                    this.platform,
-                    'error',
-                    {error: `Ошибка отправки сообщения: ${error.message}`}
-                );
-            }
         }
     }
 
@@ -134,15 +101,6 @@ export class WhatsAppAdapter implements IInputMessageAdapter {
         this.messageHandler = handler;
     }
 
-    public addAllowedNumber(phoneNumber: string): void {
-        this.allowedNumbers.add(phoneNumber);
-        this.logger.info(`Номер ${phoneNumber} добавлен в разрешенные`);
-    }
-
-    public removeAllowedNumber(phoneNumber: string): void {
-        this.allowedNumbers.delete(phoneNumber);
-        this.logger.info(`Номер ${phoneNumber} удален из разрешенных`);
-    }
 
     public isClientReady(): boolean {
         return this.isReady;
@@ -180,35 +138,11 @@ export class WhatsAppAdapter implements IInputMessageAdapter {
                 this.reconnectAttempts = 0;
                 this.logger.info("[start] WhatsAppAdapter успешно запущен");
 
-                // Уведомляем админов о запуске
-                if (this.telegramAdmin) {
-                    await this.telegramAdmin.logTechnicalInfo(
-                        'system',
-                        'whatsapp',
-                        'startup',
-                        {message: 'WhatsApp адаптер успешно запущен', timestamp: new Date()}
-                    );
-                }
-
                 return;
 
             } catch (error) {
                 this.reconnectAttempts++;
                 this.logger.error(`Ошибка запуска WhatsApp клиента (попытка ${this.reconnectAttempts}):`, error as Error);
-
-                // Логируем ошибку в Telegram
-                if (this.telegramAdmin) {
-                    await this.telegramAdmin.logTechnicalInfo(
-                        'system',
-                        'whatsapp',
-                        'error',
-                        {
-                            error: error.message,
-                            attempt: this.reconnectAttempts,
-                            maxAttempts: this.config.retryAttempts
-                        }
-                    );
-                }
 
                 if (this.reconnectAttempts >= (this.config.retryAttempts || 3)) {
                     this.logger.error('Превышено максимальное количество попыток запуска');
@@ -288,62 +222,30 @@ export class WhatsAppAdapter implements IInputMessageAdapter {
             this.logger.info('QR код получен. Отсканируйте его в WhatsApp');
 
             if (this.config.qrCodeInTerminal) {
-                console.log('\n=== ОТСКАНИРУЙТЕ QR КОД ===');
                 qrcode.generate(qr, {small: true});
-                console.log('==============================\n');
             }
 
-            // Отправляем QR код в Telegram админ группу
             if (this.telegramAdmin) {
-                await this.telegramAdmin.sendQRCode(qr, 'WhatsApp');
+                await this.telegramAdmin.sendQRCode(qr, PlatformEnum.WHATSAPP);
             }
 
             this.saveQRCode(qr);
         });
 
-        // Клиент готов
         this.client.on('ready', async () => {
             this.logger.info('WhatsApp клиент готов к работе!');
             this.isReady = true;
             this.reconnectAttempts = 0;
-
-            // Уведомляем админов о готовности
-            if (this.telegramAdmin) {
-                const clientInfo = await this.getClientInfo();
-                await this.telegramAdmin.logTechnicalInfo(
-                    'system',
-                    'whatsapp',
-                    'ready',
-                    {
-                        message: 'WhatsApp клиент готов к работе',
-                        clientInfo,
-                        timestamp: new Date()
-                    }
-                );
-            }
         });
 
-        // Получение сообщений
         this.client.on('message', async (message: Message) => {
             await this.handleIncomingMessage(message);
         });
 
-        // Отключение с автоматическим переподключением
         this.client.on('disconnected', async (reason: string) => {
-            this.logger.warn('WhatsApp клиент отключен:', reason);
+            this.logger.warn(`WhatsApp клиент отключен:${reason}`,);
             this.isReady = false;
 
-            // Логируем отключение в Telegram
-            if (this.telegramAdmin) {
-                await this.telegramAdmin.logTechnicalInfo(
-                    'system',
-                    'whatsapp',
-                    'disconnected',
-                    {reason, timestamp: new Date()}
-                );
-            }
-
-            // Автоматическое переподключение
             if (this.isRunning && reason !== 'LOGOUT') {
                 this.logger.info('Попытка автоматического переподключения...');
                 try {
@@ -354,35 +256,14 @@ export class WhatsAppAdapter implements IInputMessageAdapter {
             }
         });
 
-        // Ошибки аутентификации
         this.client.on('auth_failure', async (message: string) => {
-            this.logger.error('Ошибка аутентификации WhatsApp:', message);
-
-            if (this.telegramAdmin) {
-                await this.telegramAdmin.logTechnicalInfo(
-                    'system',
-                    'whatsapp',
-                    'error',
-                    {error: `Ошибка аутентификации: ${message}`}
-                );
-            }
+            this.logger.error(`Ошибка аутентификации WhatsApp:${message}`);
         });
 
-        // Статус аутентификации
         this.client.on('authenticated', async () => {
             this.logger.info('WhatsApp успешно аутентифицирован');
-
-            if (this.telegramAdmin) {
-                await this.telegramAdmin.logTechnicalInfo(
-                    'system',
-                    'whatsapp',
-                    'authenticated',
-                    {message: 'Аутентификация прошла успешно', timestamp: new Date()}
-                );
-            }
         });
 
-        // Статус загрузки
         this.client.on('loading_screen', (percent: number, message: string) => {
             this.logger.debug(`Загрузка WhatsApp: ${percent}% - ${message}`);
         });
@@ -390,37 +271,26 @@ export class WhatsAppAdapter implements IInputMessageAdapter {
 
     private async handleIncomingMessage(message: Message): Promise<void> {
         try {
-            // Игнорируем собственные сообщения
             if (message.fromMe) {
                 return;
             }
 
-            // Игнорируем групповые чаты
             const chat = await message.getChat();
             if (chat.isGroup) {
                 this.logger.debug('Игнорируем сообщение из группы');
                 return;
             }
 
-            // Получаем номер отправителя
             const contact = await message.getContact();
             const phoneNumber = contact.number;
 
-            // Проверяем разрешенные номера
-            if (this.allowedNumbers.size > 0 && !this.allowedNumbers.has(phoneNumber)) {
-                this.logger.debug(`Номер ${phoneNumber} не в списке разрешенных`);
-                await message.reply('🤖 Извините, бот доступен только для авторизованных пользователей.');
-                return;
-            }
-
-            this.logger.info('Получено сообщение от:', {
+            this.logger.debug('Получено сообщение от:', {
                 from: phoneNumber,
                 name: contact.name || contact.pushname || 'Неизвестно',
                 message: message.body,
                 type: message.type
             });
 
-            // Обрабатываем только поддерживаемые типы сообщений
             let messageType: MessageEnum = MessageEnum.TEXT;
             let messageText = message.body || '';
 
@@ -441,7 +311,6 @@ export class WhatsAppAdapter implements IInputMessageAdapter {
                 return;
             }
 
-            // Создаем унифицированное сообщение
             const unifiedMessage: IMessage = {
                 id: uuidv4(),
                 platform: this.platform,
@@ -449,7 +318,7 @@ export class WhatsAppAdapter implements IInputMessageAdapter {
                 userId: phoneNumber,
                 chatId: chat.id._serialized || phoneNumber,
                 content: messageText,
-                timestamp: new Date(message.timestamp * 1000),
+                timeSend: new Date(message.timestamp * 1000),
                 metadata: {
                     userName: contact.name || contact.pushname || undefined,
                     fullName: contact.name || contact.pushname || undefined,
@@ -459,43 +328,13 @@ export class WhatsAppAdapter implements IInputMessageAdapter {
                 }
             };
 
-            // Логируем сообщение в Telegram админ группу
-            if (this.telegramAdmin) {
-                await this.telegramAdmin.logUserMessage(unifiedMessage);
-
-                // Создаем или получаем топик для пользователя
-                await this.telegramAdmin.getOrCreateUserTopic(
-                    phoneNumber,
-                    this.platform,
-                    contact.name || contact.pushname
-                );
-            }
-
-            // Показываем индикатор печати
             await chat.sendStateTyping();
 
-            // Проверяем, должен ли пользователь обрабатываться AI или ожидать оператора
-            if (this.telegramAdmin?.isUserWaitingForOperator(phoneNumber, this.platform)) {
-                await message.reply('👨‍💼 Ваше сообщение передано оператору. Пожалуйста, ожидайте ответа.');
-                return;
-            }
-
-            // Отправляем сообщение в MessageManager через зарегистрированный обработчик
             if (this.messageHandler) {
                 try {
                     await this.messageHandler(unifiedMessage);
                 } catch (error) {
                     this.logger.error("Ошибка обработки сообщения в MessageManager:", error as Error);
-
-                    // Логируем ошибку в Telegram
-                    if (this.telegramAdmin) {
-                        await this.telegramAdmin.logTechnicalInfo(
-                            phoneNumber,
-                            this.platform,
-                            'error',
-                            {error: `Ошибка обработки сообщения: ${error.message}`}
-                        );
-                    }
 
                     await message.reply('🤖 Извините, произошла ошибка при обработке вашего сообщения. Попробуйте еще раз.');
                 }

@@ -2,15 +2,15 @@ import {IMemoryExtractor} from './interfaces/IMemoryExtractor';
 import {IMemoryData} from './interfaces/IMemoryData';
 import {BaseChatModel} from '@langchain/core/dist/language_models/chat_models';
 import {HumanMessage, SystemMessage} from '@langchain/core/messages';
-import {createLogger} from '@/modules/logger/composables/loggerHelpers';
 import {Logger} from '@/modules/logger/Logger';
+import {LoggerFactory} from "@/modules/logger/LoggerFactory";
 
 export class MemoryExtractor implements IMemoryExtractor {
     private logger: Logger;
     private model: BaseChatModel;
 
     constructor(model: BaseChatModel) {
-        this.logger = createLogger('MemoryExtractor');
+        this.logger = LoggerFactory.createWithAdminNotifier('MemoryExtractor');
         this.model = model;
     }
 

@@ -1,7 +1,7 @@
 export interface ConversationMessage {
     messageType: messageTypeEnum;
     content: string;
-    timestamp: Date;
+    timeSend: Date;
     metadata: any;
 }
 

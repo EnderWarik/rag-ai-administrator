@@ -1,6 +1,5 @@
 import {Annotation, CompiledStateGraph, END, START, StateGraph} from "@langchain/langgraph";
 import {AIMessage, BaseMessage, HumanMessage, SystemMessage} from "@langchain/core/messages";
-import {createLogger} from "@/modules/logger/composables/loggerHelpers";
 import {Logger} from "@/modules/logger/Logger";
 import {IAIConfig} from "@/modules/config/interfaces/IAIConfig";
 import {BaseChatModel} from "@langchain/core/dist/language_models/chat_models";
@@ -8,6 +7,7 @@ import ToolsManager from "@/modules/lang-graph/ToolsManager";
 import PromptGenerator from "@/modules/lang-graph/PromptGenerator";
 import {MemoryManager} from "@/modules/memory/MemoryManager";
 import {IMemoryConfig} from "@/modules/memory/interfaces/IMemoryConfig";
+import {LoggerFactory} from "@/modules/logger/LoggerFactory";
 
 export const EnhancedStateAnnotation = Annotation.Root({
     messages: Annotation<BaseMessage[]>({
@@ -79,7 +79,7 @@ export class GraphController {
         memoryManager: MemoryManager,
         memoryConfig: IMemoryConfig
     }) {
-        this.logger = createLogger("GraphController");
+        this.logger = LoggerFactory.createWithAdminNotifier("GraphController");
         this.aiModel = aiModel;
         this.baseSystemPrompt = promptGenerator.generateEnhancedSystemPrompt();
         this.toolsManager = toolsManager;

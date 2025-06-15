@@ -3,8 +3,8 @@ import {Repository} from "typeorm";
 import {Conversation} from "@/modules/db/entities/Conversation";
 import {Logger} from "@/modules/logger/Logger";
 import {AppDataSource} from "@/modules/db/AppDataSource";
-import {createLogger} from "@/modules/logger/composables/loggerHelpers";
 import {BaseMessage, isAIMessage} from "@langchain/core/messages";
+import {LoggerFactory} from "@/modules/logger/LoggerFactory";
 
 export class ConversationService implements IConversationService {
     private repository: Repository<Conversation>;
@@ -12,15 +12,14 @@ export class ConversationService implements IConversationService {
 
     constructor() {
         this.repository = AppDataSource.getRepository(Conversation);
-        this.logger = createLogger('ConversationRepository');
+        this.logger = LoggerFactory.createWithAdminNotifier('ConversationRepository');
     }
 
-    async saveMessages(userId: string, platform: string, messages: BaseMessage[]): Promise<void> {
+    async saveMessages(userId: string, messages: BaseMessage[]): Promise<void> {
         if (messages.length === 0) return;
 
         const conversations = messages.map(msg => ({
             userId,
-            platform,
             messageType: isAIMessage(msg) ? 'ai' as const : 'human' as const,
             content: typeof msg.content === 'string' ? msg.content : JSON.stringify(msg.content),
             metadata: {
@@ -31,12 +30,12 @@ export class ConversationService implements IConversationService {
         }));
 
         await this.repository.save(conversations);
-        this.logger.debug(`Сохранено ${messages.length} сообщений для ${userId}:${platform}`);
+        this.logger.debug(`Сохранено ${messages.length} сообщений для ${userId}`);
     }
 
-    async getMessages(userId: string, platform: string, limit = 50): Promise<Conversation[]> {
+    async getMessages(userId: string, limit = 50): Promise<Conversation[]> {
         const messages = await this.repository.find({
-            where: {userId, platform},
+            where: {userId},
             order: {timestamp: 'DESC'},
             take: limit,
             select: ['messageType', 'content', 'timestamp', 'metadata']
@@ -45,13 +44,13 @@ export class ConversationService implements IConversationService {
         return messages.reverse();
     }
 
-    async getMessageCount(userId: string, platform: string): Promise<number> {
-        return await this.repository.countBy({userId, platform});
+    async getMessageCount(userId: string): Promise<number> {
+        return await this.repository.countBy({userId});
     }
 
-    async clearOldMessages(userId: string, platform: string, keepLast: number): Promise<number> {
+    async clearOldMessages(userId: string, keepLast: number): Promise<number> {
         const allMessages = await this.repository.find({
-            where: {userId, platform},
+            where: {userId},
             order: {timestamp: 'DESC'},
             select: ['id']
         });
@@ -64,12 +63,11 @@ export class ConversationService implements IConversationService {
             .createQueryBuilder()
             .delete()
             .where('userId = :userId', {userId})
-            .andWhere('platform = :platform', {platform})
             .andWhere('id NOT IN (:...keepIds)', {keepIds})
             .execute();
 
         const deletedCount = result.affected || 0;
-        this.logger.debug(`Очищены старые сообщения для ${userId}:${platform}, удалено ${deletedCount} записей`);
+        this.logger.debug(`Очищены старые сообщения для ${userId}, удалено ${deletedCount} записей`);
 
         return deletedCount;
     }

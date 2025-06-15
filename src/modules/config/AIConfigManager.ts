@@ -1,5 +1,4 @@
 import {Logger} from "@/modules/logger/Logger";
-import {createLogger} from "@/modules/logger/composables/loggerHelpers";
 import * as fs from 'fs';
 import * as path from 'path';
 import * as yaml from 'js-yaml';
@@ -9,6 +8,7 @@ import {
     DEFAULT_MODEL_MAX_TOKENS,
     DEFAULT_MODEL_TEMPERATURE
 } from "@/modules/config/constants";
+import {LoggerFactory} from "@/modules/logger/LoggerFactory";
 
 export class AIConfigManager {
     private logger: Logger;
@@ -16,7 +16,7 @@ export class AIConfigManager {
     private configPath: string;
 
     constructor(configPath: string | undefined) {
-        this.logger = createLogger("AIConfigManager");
+        this.logger = LoggerFactory.createWithAdminNotifier("AIConfigManager");
         this.configPath = configPath || "./ai-config.yaml";
         this.config = this.loadConfig();
 

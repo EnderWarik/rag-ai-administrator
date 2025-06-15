@@ -2,7 +2,6 @@ import * as dotenv from "dotenv";
 import {GraphController} from "@/modules/lang-graph/GraphController";
 import {IAIModel} from "@/modules/ai/interfaces/IAIModel";
 import {OpenAIModel} from "@/modules/ai/OpenAIModel";
-import {appLogger} from "@/modules/logger/appLogger";
 import {validateEnvKeys} from "@/utils/envValidator";
 import {AIConfigManager} from "@/modules/config/AIConfigManager";
 import ToolsManager from "@/modules/lang-graph/ToolsManager";
@@ -20,12 +19,31 @@ import {phone_client} from "@/examples/functions/phoneClient";
 import {WhatsAppAdapter} from "@/modules/adapters/whatsapp/WhatsAppAdapter";
 import {TelegramAdminService} from "@/modules/adapters/telegram/TelegramAdminService";
 import {ErrorHandler} from "@/modules/logger/ErrorHandler";
+import {UserService} from "@/modules/db/services/user/UserService";
+import {LoggerFactory} from "@/modules/logger/LoggerFactory";
 
 dotenv.config();
 
 async function main() {
     //todo: проверить необходимость всех энвов
 
+    validateEnvKeys(["TELEGRAM_ADMIN_BOT_TOKEN", "TELEGRAM_ADMIN_GROUP_ID", "TELEGRAM_QR_TOPIC_ID"]);
+    const telegramAdminConfig = {
+        botToken: process.env.TELEGRAM_ADMIN_BOT_TOKEN!,
+        adminGroupChatId: process.env.TELEGRAM_ADMIN_GROUP_ID!,
+        qrCodeTopicId: parseInt(process.env.TELEGRAM_QR_TOPIC_ID || '0') || undefined,
+        errorTopicId: parseInt(process.env.TELEGRAM_ERROR_TOPIC_ID || '0') || undefined,
+        // adminUserIds: [
+        //     process.env.TELEGRAM_ADMIN_USER_ID!, // ID главного админа
+        // ]
+    };
+
+    const telegramAdmin = new TelegramAdminService(telegramAdminConfig);
+
+    LoggerFactory.setAdminService(telegramAdmin)
+
+    const appLogger = LoggerFactory.createWithAdminNotifier("app")
+    //todo: добавить алерт топик
     appLogger.debug("Приложение начало работу");
     await initDataSource();
 
@@ -87,22 +105,9 @@ async function main() {
 
     const telegramAdapter = new TelegramAdapter(process.env.TELEGRAM_BOT_TOKEN!);
 
-    validateEnvKeys(["TELEGRAM_ADMIN_BOT_TOKEN", "TELEGRAM_ADMIN_GROUP_ID", "TELEGRAM_QR_TOPIC_ID"]);
-    const telegramAdminConfig = {
-        botToken: process.env.TELEGRAM_ADMIN_BOT_TOKEN!, // Отдельный бот для админки
-        adminGroupChatId: process.env.TELEGRAM_ADMIN_GROUP_ID!, // ID админ группы
-        qrCodeTopicId: parseInt(process.env.TELEGRAM_QR_TOPIC_ID || '0') || undefined, // Топик для QR кодов
-        createUserTopics: true,
-        adminUserIds: [
-            process.env.TELEGRAM_ADMIN_USER_ID!, // ID главного админа
-            // Добавьте дополнительных админов
-        ]
-    };
 
-    const telegramAdmin = new TelegramAdminService(telegramAdminConfig);
-    await telegramAdmin.getOrCreateUserTopic("396272039", "telegram")
-
-    const messageManager = new MessageManager(graph, telegramAdmin);
+    const userService = new UserService();
+    const messageManager = new MessageManager(graph, telegramAdmin, userService);
     const whatsappAdapter = new WhatsAppAdapter({
         sessionPath: './whatsapp-session',
         qrCodeInTerminal: true,
@@ -112,7 +117,7 @@ async function main() {
 
     messageManager.registerInputAdapter(telegramAdapter);
     // messageManager.registerInputAdapter(messageService);
-    messageManager.registerInputAdapter(whatsappAdapter)
+    // messageManager.registerInputAdapter(whatsappAdapter)
     messageManager.startAll();
 
     errorHandler.setManager(messageManager)
@@ -121,6 +126,7 @@ async function main() {
 }
 
 main().catch((error) => {
+    const appLogger = LoggerFactory.createWithAdminNotifier("app")
     appLogger.error("Глобальная ошибка, завершение программа", error);
     process.exit(1);
 });

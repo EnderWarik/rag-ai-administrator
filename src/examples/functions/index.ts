@@ -1,11 +1,12 @@
-import {appLogger} from "@/modules/logger/appLogger";
 import {traceable} from "langsmith/traceable";
+import {LoggerFactory} from "@/modules/logger/LoggerFactory";
 
 const getCurrentTime = traceable(
     async (params: { timezone?: string }) => {
         const timezone = params.timezone || 'Europe/Moscow';
         const now = new Date();
 
+        const appLogger = LoggerFactory.createWithAdminNotifier("app")
         try {
             const time = now.toLocaleTimeString('ru-RU', {
                 timeZone: timezone,
@@ -38,6 +39,7 @@ const getCurrentTime = traceable(
 const connectOperator = traceable(
     async (params: { reason: string }) => {
         //todo: добаввить краткую характиристику диалога при коннекте с оператором
+        const appLogger = LoggerFactory.createWithAdminNotifier("app")
         appLogger.debug("Запрос на соединение с оператором", params);
 
         try {

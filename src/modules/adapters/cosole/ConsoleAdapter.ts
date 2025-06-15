@@ -1,9 +1,9 @@
 import * as readline from "readline";
 import {IInputMessageAdapter} from "@/modules/adapters/interfaces/IInputMessageAdapter";
 import {v4 as uuidv4} from 'uuid';
-import {IMessage} from "@/modules/adapters/interfaces/IMessage";
+import {IMessage, MessageEnum} from "@/modules/adapters/interfaces/IMessage";
 import {Logger} from "@/modules/logger/Logger";
-import {createLogger} from "@/modules/logger/composables/loggerHelpers";
+import {LoggerFactory} from "@/modules/logger/LoggerFactory";
 
 export class ConsoleAdapter implements IInputMessageAdapter {
     platform = 'console';
@@ -14,7 +14,7 @@ export class ConsoleAdapter implements IInputMessageAdapter {
     private currentUserId = 'console-user';
 
     constructor() {
-        this.logger = createLogger("ConsoleAdapter");
+        this.logger = LoggerFactory.createWithAdminNotifier("ConsoleAdapter");
     }
 
     async start(): Promise<void> {
@@ -82,12 +82,12 @@ export class ConsoleAdapter implements IInputMessageAdapter {
 
             const unifiedMessage: IMessage = {
                 id: uuidv4(),
-                type: "text",
+                type: MessageEnum.TEXT,
                 platform: 'console',
                 userId: this.currentUserId,
                 chatId: 'console-chat',
                 content: trimmedInput,
-                timestamp: new Date(),
+                timeSend: new Date(),
                 metadata: {
                     userName: this.currentUserId,
                     isGroup: false

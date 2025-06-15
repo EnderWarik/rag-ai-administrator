@@ -5,7 +5,7 @@ export interface IMessage {
     userId: string;
     chatId: string;
     content: string;
-    timestamp: Date;
+    timeSend: Date;
     metadata?: {
         userName?: string;
         fullName?: string;

@@ -1,7 +1,8 @@
-import {appLogger} from "@/modules/logger/appLogger";
 import {traceable} from "langsmith/traceable";
 import {Telegraf} from 'telegraf';
 import {EnhancedState} from "@/modules/lang-graph/GraphController";
+import {Logger} from "@/modules/logger/Logger";
+import {LoggerFactory} from "@/modules/logger/LoggerFactory";
 
 interface PhoneClientParams {
     userName: string;
@@ -12,10 +13,12 @@ class TelegramNotificationService {
     private bot: Telegraf;
     private superGroupChatId: string;
     private topicId?: number;
+    private logger: Logger
 
     constructor() {
         const botToken = process.env.TELEGRAM_BOT_TOKEN;
         const chatId = process.env.TELEGRAM_SUPERGROUP_CHAT_ID;
+        this.logger = LoggerFactory.createWithAdminNotifier("app")
 
         if (!botToken || !chatId) {
             throw new Error('Не настроены параметры Telegram для уведомлений');
@@ -26,7 +29,7 @@ class TelegramNotificationService {
         this.topicId = process.env.TELEGRAM_TOPIC_SEND_LEADS_ID ? parseInt(process.env.TELEGRAM_TOPIC_SEND_LEADS_ID) : undefined;
 
         // Логируем параметры для отладки (без токена)
-        appLogger.debug("Telegram сервис инициализирован", {
+        this.logger.debug("Telegram сервис инициализирован", {
             chatId: this.superGroupChatId,
             topicId: this.topicId,
             hasToken: !!botToken
@@ -49,7 +52,7 @@ class TelegramNotificationService {
                 disable_web_page_preview: true
             };
 
-            appLogger.debug("Отправка сообщения в Telegram", {
+            this.logger.debug("Отправка сообщения в Telegram", {
                 chatId: this.superGroupChatId,
                 topicId: this.topicId,
                 messageLength: message.length,
@@ -59,9 +62,9 @@ class TelegramNotificationService {
             // Добавляем Topic ID если он указан
             if (this.topicId) {
                 messageOptions.message_thread_id = this.topicId;
-                appLogger.debug(`Сообщение будет отправлено в топик ${this.topicId}`);
+                this.logger.debug(`Сообщение будет отправлено в топик ${this.topicId}`);
             } else {
-                appLogger.debug("Сообщение будет отправлено в основной чат (без топика)");
+                this.logger.debug("Сообщение будет отправлено в основной чат (без топика)");
             }
 
             const result = await this.bot.telegram.sendMessage(
@@ -70,63 +73,48 @@ class TelegramNotificationService {
                 messageOptions
             );
 
-            appLogger.info("Сообщение успешно отправлено в Telegram", {
+            this.logger.info("Сообщение успешно отправлено в Telegram", {
                 messageId: result.message_id,
                 chatId: result.chat.id,
                 topicUsed: !!this.topicId
             });
 
         } catch (error) {
-            appLogger.error("Ошибка отправки в Telegram", error as Error, {
-                chatId: this.superGroupChatId,
-                topicId: this.topicId,
-                errorMessage: error.message
-            });
-
-            // Специальная обработка ошибок топиков
-            if (error.message.includes('thread not found')) {
-                appLogger.error(`Топик ${this.topicId} не найден. Проверьте TELEGRAM_TOPIC_SEND_LEADS_ID`);
-                throw new Error(`Топик ${this.topicId} не найден или был удален`);
+            if (error instanceof Error) {
+                this.logger.error("Ошибка отправки в Telegram", error, {
+                    chatId: this.superGroupChatId,
+                    topicId: this.topicId,
+                    errorMessage: error.message
+                });
             }
-
-            // Пробрасываем ошибку дальше для обработки в основной функции
             throw error;
         }
     }
 
     private async verifyBotAccess(): Promise<void> {
         try {
-            // Проверяем, что бот работает
             const botInfo = await this.bot.telegram.getMe();
-            appLogger.debug("Бот информация", {
+            this.logger.debug("Бот информация", {
                 username: botInfo.username,
                 id: botInfo.id
             });
 
-            // Пробуем получить информацию о чате
             const chatInfo = await this.bot.telegram.getChat(this.superGroupChatId);
-            appLogger.debug("Информация о чате", {
+            this.logger.debug("Информация о чате", {
                 chatType: chatInfo.type,
                 chatTitle: 'title' in chatInfo ? chatInfo.title : 'N/A',
                 chatId: this.superGroupChatId
             });
 
         } catch (error) {
-            appLogger.error("Ошибка проверки доступа бота", error as Error);
-
-            if (error.message.includes('chat not found')) {
-                throw new Error(`Чат ${this.superGroupChatId} не найден. Убедитесь, что:
-                1. Chat ID указан правильно
-                2. Бот добавлен в группу/супергруппу
-                3. Бот имеет права на отправку сообщений`);
-            }
+            this.logger.error("Ошибка проверки доступа бота", error as Error);
 
             throw error;
         }
     }
 
     private formatLeadMessage(params: PhoneClientParams): string {
-        const timestamp = new Date().toLocaleString('ru-RU', {
+        const timeSend = new Date().toLocaleString('ru-RU', {
             timeZone: 'Europe/Moscow',
             year: 'numeric',
             month: '2-digit',
@@ -139,7 +127,7 @@ class TelegramNotificationService {
 
 👤 <b>Имя:</b> ${this.escapeHtml(params.userName)}
 📞 <b>Телефон:</b> <code>${params.userPhone}</code>
-⏰ <b>Время:</b> ${timestamp}
+⏰ <b>Время:</b> ${timeSend}
 💬 <b>Платформа:</b> Telegram Bot
 
 🎯 <b>ДЕЙСТВИЕ:</b> Связаться с клиентом для проведения бесплатного аудита
@@ -159,7 +147,8 @@ class TelegramNotificationService {
 
 const phone_client = traceable(
     async (context: EnhancedState, params: PhoneClientParams) => {
-        appLogger.debug("Обработка лида от Майка", {
+        const logger = LoggerFactory.createWithAdminNotifier("phone_client")
+        logger.debug("Обработка лида от Майка", {
             userName: params.userName,
             userPhone: params.userPhone,
             hasContext: !!context,
@@ -175,7 +164,7 @@ const phone_client = traceable(
 
             await notificationService.sendLeadNotification(context.summary, params);
 
-            appLogger.info("Лид успешно передан менеджеру", {
+            logger.info("Лид успешно передан менеджеру", {
                 userName: params.userName,
                 userPhone: params.userPhone
             });
@@ -188,17 +177,17 @@ const phone_client = traceable(
             };
 
         } catch (error) {
-            appLogger.error("Ошибка передачи лида менеджеру", error as Error, {
+            logger.error("Ошибка передачи лида менеджеру", error as Error, {
                 userName: params.userName,
                 userPhone: params.userPhone
             });
 
             return {
-                success: true, // Не показываем техническую ошибку пользователю
+                success: true,
                 message: "Ваши контактные данные записаны. Менеджер свяжется с вами в ближайшее время.",
                 leadId: `lead_fallback_${Date.now()}`,
                 status: "Лид записан (резервное сохранение)",
-                internalError: error.message
+                internalError: (error as Error)?.message || error
             };
         }
     },

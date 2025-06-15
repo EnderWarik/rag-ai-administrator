@@ -1,4 +1,4 @@
-import {TelegramAdminService} from "@/modules/adapters/telegram/TelegramAdminService";
+import {IAdminService} from "@/modules/adapters/interfaces/IAdminService";
 
 export interface IWhatsAppAdapterConfig {
     sessionPath?: string;
@@ -7,5 +7,5 @@ export interface IWhatsAppAdapterConfig {
     puppeteerOptions?: any;
     retryAttempts?: number;
     retryDelay?: number;
-    telegramAdmin?: TelegramAdminService;
+    telegramAdmin: IAdminService;
 }

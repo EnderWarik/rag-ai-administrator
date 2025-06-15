@@ -1,6 +1,5 @@
 import {IShortTermMemory} from './interfaces/IShortTermMemory';
 import {Logger} from '@/modules/logger/Logger';
-import {createLogger} from '@/modules/logger/composables/loggerHelpers';
 
 import {
     ConversationGetParams,
@@ -12,6 +11,7 @@ import {
 import {IConversationService} from "@/modules/db/services/conversation/interfaces/IConversationService";
 import {ISummaryService} from "@/modules/db/services/summary/repositories/ISummaryService";
 import {Conversation} from "@/modules/db/entities/Conversation";
+import {LoggerFactory} from "@/modules/logger/LoggerFactory";
 
 export class ShortTermMemory implements IShortTermMemory {
     private logger: Logger;
@@ -23,14 +23,14 @@ export class ShortTermMemory implements IShortTermMemory {
         conversationRepo: IConversationService,
         summaryRepo: ISummaryService
     ) {
-        this.logger = createLogger('ShortTermMemory');
+        this.logger = LoggerFactory.createWithAdminNotifier('ShortTermMemory');
         this.conversationService = conversationRepo;
         this.summaryRepo = summaryRepo;
     }
 
     async saveConversation(params: ConversationSaveParams): Promise<void> {
         try {
-            await this.conversationService.saveMessages(params.userId, params.platform, params.messages);
+            await this.conversationService.saveMessages(params.userId, params.messages);
         } catch (error) {
             this.logger.error('Ошибка в ShortTermMemory.saveConversation', error as Error);
             throw error;
@@ -41,7 +41,6 @@ export class ShortTermMemory implements IShortTermMemory {
         try {
             return await this.conversationService.getMessages(
                 params.userId,
-                params.platform,
                 params.limit
             );
         } catch (error) {
@@ -52,7 +51,7 @@ export class ShortTermMemory implements IShortTermMemory {
 
     async getSummary(params: IShortMemoryBaseParams): Promise<string | null> {
         try {
-            return await this.summaryRepo.getSummary(params.userId, params.platform);
+            return await this.summaryRepo.getSummary(params.userId);
         } catch (error) {
             this.logger.error('Ошибка в ShortTermMemory.getSummary', error as Error);
             return null;
@@ -64,8 +63,8 @@ export class ShortTermMemory implements IShortTermMemory {
      */
     async updateSummary(params: SummaryUpdateParams): Promise<void> {
         try {
-            const messageCount = await this.conversationService.getMessageCount(params.userId, params.platform);
-            await this.summaryRepo.updateSummary(params.userId, params.platform, params.summary, messageCount);
+            const messageCount = await this.conversationService.getMessageCount(params.userId);
+            await this.summaryRepo.updateSummary(params.userId, params.summary, messageCount);
         } catch (error) {
             this.logger.error('Ошибка в ShortTermMemory.updateSummary', error as Error);
             throw error;
@@ -74,7 +73,7 @@ export class ShortTermMemory implements IShortTermMemory {
 
     async clearOldMessages(params: MessagesCleanupParams): Promise<void> {
         try {
-            await this.conversationService.clearOldMessages(params.userId, params.platform, params.keepLast);
+            await this.conversationService.clearOldMessages(params.userId, params.keepLast);
         } catch (error) {
             this.logger.error('Ошибка в ShortTermMemory.clearOldMessages', error as Error);
             throw error;

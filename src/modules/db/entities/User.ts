@@ -28,6 +28,9 @@ export class User {
     @Column({name: 'username', type: 'varchar', length: 100, nullable: true})
     username?: string;
 
+    @Column({name: 'tg_username', type: 'varchar', length: 100, nullable: true})
+    tgUsername?: string;
+
     @Column({name: 'phone_number', type: 'varchar', length: 20, nullable: true})
     phoneNumber?: string;
 

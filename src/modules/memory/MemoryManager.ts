@@ -4,10 +4,10 @@ import {IMemoryConfig} from './interfaces/IMemoryConfig';
 import {IMemoryData} from './interfaces/IMemoryData';
 import {BaseMessage, HumanMessage, SystemMessage} from '@langchain/core/messages';
 import {BaseChatModel} from '@langchain/core/dist/language_models/chat_models';
-import {createLogger} from '@/modules/logger/composables/loggerHelpers';
 import {Logger} from '@/modules/logger/Logger';
 import {IShortTermMemory} from "@/modules/memory/short/interfaces/IShortTermMemory";
 import {Conversation} from "@/modules/db/entities/Conversation";
+import {LoggerFactory} from "@/modules/logger/LoggerFactory";
 
 export class MemoryManager {
     private logger: Logger;
@@ -24,7 +24,7 @@ export class MemoryManager {
         shortTermStorage: IShortTermMemory,
         summaryModel: BaseChatModel
     ) {
-        this.logger = createLogger('MemoryManager');
+        this.logger = LoggerFactory.createWithAdminNotifier('MemoryManager');
         this.config = config;
         this.extractor = extractor;
         this.longTermStorage = longTermStorage;

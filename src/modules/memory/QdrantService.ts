@@ -1,5 +1,5 @@
-import {createLogger} from '@/modules/logger/composables/loggerHelpers';
 import {Logger} from '@/modules/logger/Logger';
+import {LoggerFactory} from "@/modules/logger/LoggerFactory";
 
 export class QdrantService {
     private logger: Logger;
@@ -7,7 +7,7 @@ export class QdrantService {
     private qdrantApiKey?: string;
 
     constructor(qdrantUrl: string, qdrantApiKey?: string) {
-        this.logger = createLogger('QdrantService');
+        this.logger = LoggerFactory.createWithAdminNotifier('QdrantService');
         this.qdrantUrl = qdrantUrl;
         this.qdrantApiKey = qdrantApiKey;
     }

@@ -2,8 +2,8 @@ import {DataSource} from 'typeorm';
 import {Conversation} from "@/modules/db/entities/Conversation";
 import {Summary} from "@/modules/db/entities/Summary";
 import * as dotenv from "dotenv";
-import {createLogger} from "@/modules/logger/composables/loggerHelpers";
 import {User} from "@/modules/db/entities/User";
+import {LoggerFactory} from "@/modules/logger/LoggerFactory";
 
 dotenv.config();
 
@@ -22,7 +22,7 @@ export const AppDataSource = new DataSource({
 });
 
 export async function initDataSource(): Promise<void> {
-    const logger = createLogger("AppDataSource");
+    const logger = LoggerFactory.createWithAdminNotifier("AppDataSource");
     try {
         await AppDataSource.initialize()
         logger.info("Подключение к бд успешно")

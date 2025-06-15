@@ -1,9 +1,15 @@
-import {appLogger} from "@/modules/logger/appLogger";
 import MessageManager from "@/modules/lang-graph/MessageManager";
+import {LoggerFactory} from "@/modules/logger/LoggerFactory";
+import {Logger} from "@/modules/logger/Logger";
 
 export class ErrorHandler {
 
     messageManager: MessageManager | null = null;
+    private logger: Logger
+
+    constructor() {
+        this.logger = LoggerFactory.createWithAdminNotifier("ErrorHandler");
+    }
 
     setManager(messageManager: MessageManager) {
         this.messageManager = messageManager
@@ -11,7 +17,7 @@ export class ErrorHandler {
 
     setupGlobalErrorHandling(): void {
         process.on('uncaughtException', (error: Error) => {
-            appLogger.error('Необработанное исключение uncaughtException', error, {
+            this.logger.error('Необработанное исключение uncaughtException', error, {
                 pid: process.pid
             });
 
@@ -22,7 +28,7 @@ export class ErrorHandler {
         });
 
         process.on('unhandledRejection', (reason: any, promise: Promise<any>) => {
-            appLogger.error('Необработанное исключение unhandledRejection', {
+            this.logger.error('Необработанное исключение unhandledRejection', {
                     message: reason?.toString(),
                     name: promise.toString(),
                 },
@@ -38,8 +44,7 @@ export class ErrorHandler {
 
         ['SIGTERM', 'SIGINT'].forEach(signal => {
             process.on(signal, () => {
-                appLogger.info(`Received ${signal}, starting graceful shutdown`);
-                console.log(this.messageManager)
+                this.logger.info(`Received ${signal}, starting graceful shutdown`);
                 this.messageManager?.stopAll()
                 setTimeout(() => {
                     process.exit(0);

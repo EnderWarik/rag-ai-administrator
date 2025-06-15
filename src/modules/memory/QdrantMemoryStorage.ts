@@ -1,10 +1,10 @@
 import {IMemoryStorage} from './interfaces/IMemoryStorage';
 import {IMemoryData} from './interfaces/IMemoryData';
-import {createLogger} from '@/modules/logger/composables/loggerHelpers';
 import {Logger} from '@/modules/logger/Logger';
 import {OpenAIEmbeddings} from '@langchain/openai';
 import {QdrantService} from './QdrantService';
 import {randomUUID} from 'crypto';
+import {LoggerFactory} from "@/modules/logger/LoggerFactory";
 
 export class QdrantMemoryStorage implements IMemoryStorage {
     private logger: Logger;
@@ -19,7 +19,7 @@ export class QdrantMemoryStorage implements IMemoryStorage {
         embeddingModel: string = 'text-embedding-3-small',
         collectionName: string = 'memories'
     ) {
-        this.logger = createLogger('QdrantMemoryStorage');
+        this.logger = LoggerFactory.createWithAdminNotifier('QdrantMemoryStorage');
         this.collectionName = collectionName;
         this.qdrantService = new QdrantService(qdrantUrl, qdrantApiKey);
         this.embeddings = new OpenAIEmbeddings({

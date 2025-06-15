@@ -1,16 +1,67 @@
-import {IMessage} from "@/modules/adapters/interfaces/IMessage";
-import {IUserTopic} from "@/modules/adapters/telegram/interfaces/IUserTopic";
+import {User} from '@/modules/db/entities/User';
+import {IMessage} from '@/modules/adapters/interfaces/IMessage';
+import {IErrorLogData} from "@/modules/adapters/telegram/TelegramAdminService";
 
 export interface IAdminService {
-    start(): Promise<void>
+    /**
+     * Запускает бота
+     */
+    start(): Promise<void>;
 
-    stop(): Promise<void>
+    /**
+     * Останавливает бота
+     */
+    stop(): Promise<void>;
 
-    sendQRCode(qrCodeText: string, platform: string): Promise<void>
+    /**
+     * Генерирует QR-код из текста и отправляет его в админ-группу
+     */
+    sendQRCode(qrCodeText: string, platform: string): Promise<void>;
 
-    checkTopicExists(topicId: string): Promise<boolean>
+    /**
+     * Формирует строку названия топика для пользователя
+     */
+    createTopicName(userId: number, platform: string): string;
 
-    getOrCreateUserTopic(userId: string, platform: string, userName?: string): Promise<IUserTopic | null>
+    /**
+     * Создаёт новый форум-топик для пользователя и возвращает его message_thread_id
+     */
+    createUserTopic(user: User): Promise<number>;
 
-    logUserMessage(message: IMessage): Promise<void>
+    /**
+     * Проверяет, существует ли топик с переданным ID
+     */
+    checkTopicExists(topicId: number): Promise<boolean>;
+
+    /**
+     * Отправляет в админ-группу приветственное сообщение о новом пользователе
+     */
+    sendWelcomeMessage(user: User): Promise<void>;
+
+    /**
+     * Логирует в админ-топике сообщение пользователя
+     */
+    logUserMessage(user: User, message: IMessage): Promise<void>;
+
+    /**
+     * Логирует в админ-топике ответ AI
+     */
+    logAIResponse(user: User, response: string): Promise<void>;
+
+    /**
+     * Отправляет произвольное сообщение в заданный топик
+     * @param topicId — идентификатор message_thread_id
+     * @param messageText — HTML-содержимое сообщения
+     * @param errorContext — текст для лога в случае ошибки
+     */
+    sendMessageToTopic(
+        topicId: number,
+        messageText: string,
+        errorContext: string
+    ): Promise<void>;
+
+    /**
+     * Логирует системную ошибку в админ-топике ошибок
+     */
+    logError(errorData: IErrorLogData): Promise<void>;
 }

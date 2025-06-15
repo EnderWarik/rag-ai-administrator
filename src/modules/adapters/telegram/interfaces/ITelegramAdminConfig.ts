@@ -2,8 +2,8 @@ export interface ITelegramAdminConfig {
     botToken: string;
     adminGroupChatId: string;
     qrCodeTopicId?: number;
-    createUserTopics?: boolean;
-    adminUserIds?: string[]; // ID администраторов
+    adminUserIds?: string[];
+    errorTopicId?: number;
     qrCodeSettings?: {
         width?: number;
         margin?: number;
