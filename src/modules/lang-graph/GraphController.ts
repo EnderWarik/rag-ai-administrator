@@ -111,8 +111,6 @@ export class GraphController {
                             state.platform,
                             state.currentHumanMessage
                         );
-
-                        this.toolsManager
                     }
 
                 } catch (error) {

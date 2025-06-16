@@ -1,11 +1,13 @@
-import {Context, Telegraf} from 'telegraf';
+import {Telegraf} from 'telegraf';
 import {Logger} from "@/modules/logger/Logger";
-import {IMessage} from "@/modules/adapters/interfaces/IMessage";
+import {IMessage, PlatformEnum} from "@/modules/adapters/interfaces/IMessage";
 import * as QRCode from 'qrcode';
 import {ITelegramAdminConfig} from "@/modules/adapters/telegram/interfaces/ITelegramAdminConfig";
 import {IAdminService} from "@/modules/adapters/interfaces/IAdminService";
 import {User} from "@/modules/db/entities/User";
 import {LoggerFactory} from "@/modules/logger/LoggerFactory";
+import {UserService} from "@/modules/db/services/user/UserService";
+import {DomainEvents} from "@/modules/events/DomainEvents";
 
 
 export interface IErrorLogData {
@@ -90,13 +92,6 @@ export class TelegramAdminService implements IAdminService {
     }
 
     async createUserTopic(user: User): Promise<number> {
-        if (user.telegramTopicId) {
-
-        } else {
-            throw new Error("У пользователя нету топика тг")
-        }
-
-
         try {
             const topicName = this.createTopicName(user.id, user.platform)
 
@@ -125,13 +120,33 @@ export class TelegramAdminService implements IAdminService {
 
     async sendWelcomeMessage(user: User): Promise<void> {
         const message = this.createUserInfoView(user, true, false)
-        await this.bot.telegram.sendMessage(
+
+        const keyboard = {
+            inline_keyboard: this.buildModeKeyboard(false, user)
+        };
+
+        const sent = await this.bot.telegram.sendMessage(
             this.config.adminGroupChatId,
             message,
             {
                 parse_mode: 'HTML',
                 message_thread_id: user.telegramTopicId,
-                // reply_markup: this.getUserControlKeyboard(user)
+                reply_markup: keyboard
+            }
+        );
+
+        //todo: выпилить
+        const userService = new UserService()
+        await userService.updateUser(user.id, {telegramWelcomeMessageId: sent.message_id});
+
+        console.log("Pin message", user.telegramTopicId, sent.message_id)
+        // @ts-ignore
+        await this.bot.telegram.pinChatMessage(
+            this.config.adminGroupChatId,
+            sent.message_id,
+            {
+                message_thread_id: user.telegramTopicId,
+                disable_notification: true,
             }
         );
     }
@@ -283,19 +298,6 @@ export class TelegramAdminService implements IAdminService {
         }
     }
 
-    private getUserControlKeyboard(user: User) {
-        let isAI = true
-        return {
-            inline_keyboard: [
-                [
-                    {
-                        text: isAI ? '👨‍💼 Переключить на оператора' : '🤖 Переключить на AI',
-                        callback_data: `toggle_mode:${user.id}`
-                    }
-                ],
-            ]
-        };
-    }
 
     private setupBotHandlers(): void {
         this.bot.on('callback_query', async (ctx) => {
@@ -304,33 +306,65 @@ export class TelegramAdminService implements IAdminService {
                 const data = ctx.callbackQuery.data;
                 if (!data) return;
 
-                const [action, userId] = data.split(':');
+                const [action, mode, id] = data.split(":");
 
-                switch (action) {
-                    case 'toggle_mode':
-                        await this.handleToggleMode(ctx, userId);
-                        break;
-                }
+                const isOperatorHandle = mode === "operator"
 
+                //todo: выпилить юзер сервайс
+                const userService = new UserService();
+                await userService.updateUser(id, {isOperatorHandle: isOperatorHandle});
+
+                const user = await userService.findUser({id: id});
+                const msgId = user?.telegramWelcomeMessageId!;
+
+                const keyboard = this.buildModeKeyboard(isOperatorHandle, user);
+                await this.bot.telegram.editMessageReplyMarkup(
+                    this.config.adminGroupChatId,
+                    user.telegramWelcomeMessageId!,
+                    undefined,
+                    {inline_keyboard: keyboard}
+                );
                 await ctx.answerCbQuery();
             } catch (error) {
                 this.logger.error('Ошибка обработки callback:', error as Error);
                 await ctx.answerCbQuery('Произошла ошибка');
             }
         });
+        this.bot.on("message", async (msg) => {
+            const threadId = msg.message.message_thread_id;
+
+            console.log("msg", !threadId, msg.from)
+            if (!threadId || msg.from.is_bot) return;
+
+            //todo: выпилить userService
+            const userService = new UserService();
+            const user = await userService.findUser({
+                platform: PlatformEnum.TELEGRAM,
+                telegramTopicId: threadId,
+            });
+
+            console.log("find user", user, threadId)
+            if (!user) return;
+
+            DomainEvents.publish("OperatorReply", {
+                telegramChatId: user.telegramChatId,
+                text: msg.text
+            });
+        });
+
     }
 
-    /**
-     * Обработка переключения режима
-     */
-    private async handleToggleMode(ctx: Context, userId: string): Promise<void> {
-        // if (userTopic.isAIMode) {
-        //     await this.switchToOperatorMode(userId, platform);
-        //     await ctx.reply('✅ Пользователь переключен в режим оператора');
-        // } else {
-        //     await this.switchToAIMode(userId, platform);
-        //     await ctx.reply('✅ Пользователь переключен в AI режим');
-        // }
+    private buildModeKeyboard(isOperatorHandle: boolean, user: User) {
+        return [[
+            {
+                text: `${isOperatorHandle ? "✅ " : ""}👨‍💼 Оператор`,
+                callback_data: `mode:operator:${user.id}`
+            },
+            {
+                text: `${!isOperatorHandle ? "✅ " : ""}🤖 Бот`,
+                callback_data: `mode:ai:${user.id}`
+            }
+        ]];
     }
 
     private escapeHtml(text: string): string {

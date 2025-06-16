@@ -4,6 +4,10 @@ import {IMessage, MessageEnum} from "@/modules/adapters/interfaces/IMessage";
 import {Logger} from "@/modules/logger/Logger";
 import {v4 as uuidv4} from 'uuid';
 import {LoggerFactory} from "@/modules/logger/LoggerFactory";
+import {DomainEvents} from "@/modules/events/DomainEvents";
+import {UserService} from "@/modules/db/services/user/UserService";
+import {AIMessage} from "@langchain/core/messages";
+import {MemoryManager} from "@/modules/memory/MemoryManager";
 
 export class TelegramAdapter implements IInputMessageAdapter {
     public readonly platform = 'telegram';
@@ -13,11 +17,32 @@ export class TelegramAdapter implements IInputMessageAdapter {
     private messageHandler?: (message: IMessage) => Promise<void>;
     private isRunning = false;
     private launchPromise?: Promise<void>;
+    private memoryManager: MemoryManager;
 
-    constructor(token: string) {
+    constructor(token: string, memoryManager: MemoryManager) {
         this.logger = LoggerFactory.createWithAdminNotifier("TelegramAdapter");
+        this.memoryManager = memoryManager
         this.bot = new Telegraf(token);
         this.setupHandlers();
+
+        DomainEvents.subscribe("OperatorReply", async ({telegramChatId, text}) => {
+
+            //todo: выпилить этр
+            const userService = new UserService();
+            const user = await userService.findUser({
+                platform: this.platform,
+                telegramChatId: telegramChatId,
+            });
+
+            //todo: выпилить это
+
+            await this.memoryManager.saveMessage(
+                user?.id,
+                user?.platform,
+                new AIMessage(text)
+            );
+            await this.sendMessage(telegramChatId, `👨‍💼 Оператор: ${text}`);
+        });
     }
 
     async start(): Promise<void> {
@@ -59,7 +84,7 @@ export class TelegramAdapter implements IInputMessageAdapter {
         this.logger.info("[stop] TelegramAdapter успешно остановлен");
     }
 
-    async sendMessage(chatId: string, content: string, options?: any): Promise<void> {
+    async sendMessage(chatId: number, content: string, options?: any): Promise<void> {
         if (!this.isRunning) {
             this.logger.warn("[sendMessage] Невозможно отправить сообщение, адаптер не запущен");
             return;
@@ -109,4 +134,5 @@ export class TelegramAdapter implements IInputMessageAdapter {
             this.logger.error("[bot.catch] Ошибка в боте", error as Error);
         });
     }
+
 }

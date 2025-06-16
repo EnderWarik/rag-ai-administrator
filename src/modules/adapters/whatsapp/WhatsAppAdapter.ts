@@ -9,6 +9,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import {IWhatsAppAdapterConfig} from "@/modules/adapters/whatsapp/interfaces/IWhatsAppAdapterConfig";
 import {LoggerFactory} from "@/modules/logger/LoggerFactory";
+import {DomainEvents} from "@/modules/events/DomainEvents";
 
 
 export class WhatsAppAdapter implements IInputMessageAdapter {
@@ -20,7 +21,6 @@ export class WhatsAppAdapter implements IInputMessageAdapter {
     private isRunning = false;
     private isReady = false;
     private reconnectAttempts = 0;
-    private qrHandler?: (qr: string) => void;
 
     constructor(config: IWhatsAppAdapterConfig) {
         this.logger = LoggerFactory.createWithAdminNotifier("WhatsAppAdapter");
@@ -35,9 +35,6 @@ export class WhatsAppAdapter implements IInputMessageAdapter {
         this.initializeClient();
     }
 
-    onQRCode(handler: (qr: string) => void) {
-        this.qrHandler = handler;
-    }
 
     async start(): Promise<void> {
         if (this.isRunning) {
@@ -227,7 +224,7 @@ export class WhatsAppAdapter implements IInputMessageAdapter {
                 qrcode.generate(qr, {small: true});
             }
 
-            if (this.qrHandler) this.qrHandler(qr);
+            DomainEvents.publish("QRCodeGenerated", qr);
 
             this.saveQRCode(qr);
         });

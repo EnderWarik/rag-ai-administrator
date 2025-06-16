@@ -42,16 +42,29 @@ export default class MessageManager {
 
         try {
 
+            await this.userService.deleteUser(13)
             const dto = this.userService.createUserDtoFromMessage(message)
             let user = await this.userService.findUser(dto)
 
-            if (!user) {
-                user = await this.userService.createUser(dto);
+            if (!user || !user.telegramTopicId) {
+                if (!user) {
+                    user = await this.userService.createUser(dto);
+                }
                 const topicId = await this.adminService.createUserTopic(user)
-                const updatedUser = await this.userService.updateUser(user.id, {telegramTopicId: topicId})
-                await this.adminService.sendWelcomeMessage(updatedUser);
+                user = await this.userService.updateUser(user.id, {
+                    telegramTopicId: topicId,
+                    telegramChatId: parseFloat(message.chatId)
+                })
+
+                await this.adminService.sendWelcomeMessage(user);
             }
 
+
+            if (user.isOperatorHandle && user.telegramTopicId) {
+                console.log(user.telegramTopicId);
+                await this.adminService.sendMessageToTopic(user.telegramTopicId, message.content, "ошибка отправки сообщения клиента при работе оператора")
+                return;
+            }
 
             const app = await this.graphPromise;
             const humanMessage = new HumanMessage({
@@ -73,7 +86,6 @@ export default class MessageManager {
                 userId: message.userId,
                 platform: message.platform
             }, config);
-
             const responseMessages = result.messages;
 
 

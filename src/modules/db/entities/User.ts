@@ -28,14 +28,20 @@ export class User {
     @Column({name: 'username', type: 'varchar', length: 100, nullable: true})
     username?: string;
 
-    @Column({name: 'tg_username', type: 'varchar', length: 100, nullable: true})
-    tgUsername?: string;
+    @Column({name: 'telegram_username', type: 'varchar', length: 100, nullable: true})
+    telegramUsername?: string;
 
     @Column({name: 'phone_number', type: 'varchar', length: 20, nullable: true})
     phoneNumber?: string;
 
     @Column({name: 'telegram_topic_id', type: 'integer', nullable: true})
     telegramTopicId?: number;
+
+    @Column({name: 'telegram_welcome_message_id', type: 'integer', nullable: true})
+    telegramWelcomeMessageId?: number;
+
+    @Column({name: 'telegram_chat_id', type: 'integer', nullable: true})
+    telegramChatId?: number;
 
     @Column({name: 'telegram_topic_name', type: 'varchar', length: 255, nullable: true})
     telegramTopicName?: string;

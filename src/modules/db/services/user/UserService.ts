@@ -10,7 +10,9 @@ export interface CreateUserDto {
     firstName?: string;
     lastName?: string;
     middleName?: string;
-    tgUsername?: string;
+    telegramWelcomeMessageId?: number;
+    telegramChatId?: number;
+    telegramUsername?: string;
     username?: string;
     phoneNumber?: string;
     telegramTopicId?: number;
@@ -23,9 +25,11 @@ export interface UpdateUserDto {
     firstName?: string;
     lastName?: string;
     middleName?: string;
+    telegramWelcomeMessageId?: number;
+    telegramChatId?: number;
     username?: string;
     phoneNumber?: string;
-    tgUsername?: string;
+    telegramUsername?: string;
     telegramTopicId?: number;
     telegramTopicName?: string;
     isOperatorHandle?: boolean;
@@ -63,11 +67,16 @@ export class UserService {
         return await this.userRepository.save(user);
     }
 
-    async findUser(userData: CreateUserDto): Promise<User | null> {
+    async findUser(
+        userData: CreateUserDto & { id?: number }
+    ): Promise<User | null> {
         const identifierFields = [
+            userData.id && {id: userData.id},
             userData.telegramId && {telegramId: userData.telegramId},
+            userData.telegramChatId && {telegramChatId: userData.telegramChatId},
+            userData.telegramTopicId && {telegramTopicId: userData.telegramTopicId},
             userData.whatsAppId && {whatsAppId: userData.whatsAppId},
-            userData.phoneNumber && userData.platform === 'whatsapp' && {phoneNumber: userData.phoneNumber}
+            userData.phoneNumber && {phoneNumber: userData.phoneNumber}
         ].filter(Boolean);
 
         for (const identifier of identifierFields) {
@@ -247,7 +256,7 @@ export class UserService {
                 return {
                     ...baseDto,
                     telegramId: message.userId,
-                    tgUsername: message.metadata?.userName,
+                    telegramUsername: message.metadata?.userName,
                 };
 
             case 'whatsapp':

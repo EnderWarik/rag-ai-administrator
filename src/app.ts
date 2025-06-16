@@ -21,6 +21,9 @@ import {TelegramAdminService} from "@/modules/adapters/telegram/TelegramAdminSer
 import {ErrorHandler} from "@/modules/logger/ErrorHandler";
 import {UserService} from "@/modules/db/services/user/UserService";
 import {LoggerFactory} from "@/modules/logger/LoggerFactory";
+import {DomainEvents} from "@/modules/events/DomainEvents";
+import {PlatformEnum} from "@/modules/adapters/interfaces/IMessage";
+import {IAdminService} from "@/modules/adapters/interfaces/IAdminService";
 
 dotenv.config();
 
@@ -103,7 +106,7 @@ async function main() {
     const graph = controller.getGraphPromise()
 
 
-    const telegramAdapter = new TelegramAdapter(process.env.TELEGRAM_BOT_TOKEN!);
+    const telegramAdapter = new TelegramAdapter(process.env.TELEGRAM_BOT_TOKEN!, memoryManager);
 
 
     const userService = new UserService();
@@ -129,3 +132,9 @@ main().catch((error) => {
     appLogger.error("Глобальная ошибка, завершение программа", error);
     process.exit(1);
 });
+
+function regHandlers(adminService: IAdminService) {
+    DomainEvents.subscribe("QRCodeGenerated", qr =>
+        adminService.sendQRCode(qr, PlatformEnum.WHATSAPP)
+    );
+}
