@@ -1,4 +1,5 @@
 import {IMessage} from "@/modules/adapters/interfaces/IMessage";
+import {User} from "@/modules/db/entities/User";
 
 type EventHandler<T> = (payload: T) => void;
 
@@ -7,7 +8,7 @@ interface EventMap {
     IncomingMessage: IMessage;
     Shutdown: void;
     OperatorReply: {
-        telegramChatId: number,
+        user: User,
         text: string | undefined
     }
     ConnectOperator: number

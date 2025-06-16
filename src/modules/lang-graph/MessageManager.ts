@@ -9,6 +9,7 @@ import {UserService} from "@/modules/db/services/user/UserService";
 import {LoggerFactory} from "@/modules/logger/LoggerFactory";
 import {AIMessage, HumanMessage} from "@langchain/core/messages";
 import {RunnableConfig} from "@langchain/core/runnables";
+import {MemoryManager} from "@/modules/memory/MemoryManager";
 
 export default class MessageManager {
     graphPromise: Promise<CompiledStateGraph<any, any, any, any, any, any>>;
@@ -17,16 +18,19 @@ export default class MessageManager {
     private isShuttingDown = false;
     private adminService: IAdminService;
     private userService: UserService
+    private memoryManager: MemoryManager
 
     constructor(
         graphPromise: Promise<CompiledStateGraph<any, any, any, any, any, any>>,
         adminService: IAdminService,
-        userService: UserService
+        userService: UserService,
+        memoryManager: MemoryManager
     ) {
         this.logger = LoggerFactory.createWithAdminNotifier("MessageManager");
         this.graphPromise = graphPromise;
         this.adminService = adminService;
         this.userService = userService
+        this.memoryManager = memoryManager
     }
 
     async _processWithAI(message: IMessage): Promise<string | void> {
@@ -42,7 +46,7 @@ export default class MessageManager {
 
         try {
 
-            await this.userService.deleteUser(13)
+            await this.userService.deleteUser(18)
             const dto = this.userService.createUserDtoFromMessage(message)
             let user = await this.userService.findUser(dto)
 
@@ -53,14 +57,19 @@ export default class MessageManager {
                 const topicId = await this.adminService.createUserTopic(user)
                 user = await this.userService.updateUser(user.id, {
                     telegramTopicId: topicId,
-                    telegramChatId: parseFloat(message.chatId)
                 })
-
                 await this.adminService.sendWelcomeMessage(user);
             }
 
 
             if (user.isOperatorHandle && user.telegramTopicId) {
+
+                //todo: выпилить это
+                await this.memoryManager.saveMessage(
+                    user?.id,
+                    user?.platform,
+                    new HumanMessage(message.content)
+                );
                 await this.adminService.sendMessageToTopic(user.telegramTopicId, message.content, "ошибка отправки сообщения клиента при работе оператора")
                 return;
             }

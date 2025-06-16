@@ -10,6 +10,8 @@ import * as path from 'path';
 import {IWhatsAppAdapterConfig} from "@/modules/adapters/whatsapp/interfaces/IWhatsAppAdapterConfig";
 import {LoggerFactory} from "@/modules/logger/LoggerFactory";
 import {DomainEvents} from "@/modules/events/DomainEvents";
+import {AIMessage} from "@langchain/core/messages";
+import {MemoryManager} from "@/modules/memory/MemoryManager";
 
 
 export class WhatsAppAdapter implements IInputMessageAdapter {
@@ -22,7 +24,9 @@ export class WhatsAppAdapter implements IInputMessageAdapter {
     private isReady = false;
     private reconnectAttempts = 0;
 
-    constructor(config: IWhatsAppAdapterConfig) {
+    private memoryManager: MemoryManager;
+
+    constructor(config: IWhatsAppAdapterConfig, memoryManager: MemoryManager) {
         this.logger = LoggerFactory.createWithAdminNotifier("WhatsAppAdapter");
         this.config = {
             sessionPath: './whatsapp-session',
@@ -32,7 +36,20 @@ export class WhatsAppAdapter implements IInputMessageAdapter {
             ...config
         };
 
+        this.memoryManager = memoryManager
         this.initializeClient();
+
+
+        DomainEvents.subscribe("OperatorReply", async ({user, text}) => {
+            if (user.platform !== PlatformEnum.WHATSAPP) return
+            //todo: выпилить это
+            await this.memoryManager.saveMessage(
+                user?.id,
+                user?.platform,
+                new AIMessage(text)
+            );
+            await this.sendMessage(user.whatsAppId, `${text}`);
+        });
     }
 
 

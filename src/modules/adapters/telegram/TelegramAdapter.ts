@@ -1,11 +1,10 @@
 import {Telegraf} from 'telegraf';
 import {IInputMessageAdapter} from "@/modules/adapters/interfaces/IInputMessageAdapter";
-import {IMessage, MessageEnum} from "@/modules/adapters/interfaces/IMessage";
+import {IMessage, MessageEnum, PlatformEnum} from "@/modules/adapters/interfaces/IMessage";
 import {Logger} from "@/modules/logger/Logger";
 import {v4 as uuidv4} from 'uuid';
 import {LoggerFactory} from "@/modules/logger/LoggerFactory";
 import {DomainEvents} from "@/modules/events/DomainEvents";
-import {UserService} from "@/modules/db/services/user/UserService";
 import {AIMessage} from "@langchain/core/messages";
 import {MemoryManager} from "@/modules/memory/MemoryManager";
 
@@ -25,22 +24,15 @@ export class TelegramAdapter implements IInputMessageAdapter {
         this.bot = new Telegraf(token);
         this.setupHandlers();
 
-        DomainEvents.subscribe("OperatorReply", async ({telegramChatId, text}) => {
-
-            //todo: выпилить этр
-            const userService = new UserService();
-            const user = await userService.findUser({
-                platform: this.platform,
-                telegramChatId: telegramChatId,
-            });
-
+        DomainEvents.subscribe("OperatorReply", async ({user, text}) => {
+            if (user.platform !== PlatformEnum.TELEGRAM) return
             //todo: выпилить это
             await this.memoryManager.saveMessage(
                 user?.id,
                 user?.platform,
                 new AIMessage(text)
             );
-            await this.sendMessage(telegramChatId, `👨‍💼 Оператор: ${text}`);
+            await this.sendMessage(user.telegramChatId, `${text}`);
         });
     }
 

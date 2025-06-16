@@ -21,7 +21,7 @@ export interface IAdminService {
     /**
      * Формирует строку названия топика для пользователя
      */
-    createTopicName(userId: number, platform: string): string;
+    createTopicName(user: User): string;
 
     /**
      * Создаёт новый форум-топик для пользователя и возвращает его message_thread_id

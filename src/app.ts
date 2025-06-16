@@ -48,6 +48,7 @@ async function main() {
 
     LoggerFactory.setAdminService(telegramAdmin)
 
+    regHandlers(telegramAdmin)
     const appLogger = LoggerFactory.createWithAdminNotifier("app")
     //todo: добавить алерт топик
     appLogger.debug("Приложение начало работу");
@@ -114,16 +115,17 @@ async function main() {
 
 
     const userService = new UserService();
-    const messageManager = new MessageManager(graph, telegramAdmin, userService);
+    const messageManager = new MessageManager(graph, telegramAdmin, userService, memoryManager);
     const whatsappAdapter = new WhatsAppAdapter({
-        sessionPath: './whatsapp-session',
-        qrCodeInTerminal: true,
-        allowedNumbers: [],
-    });
+            sessionPath: './whatsapp-session',
+            qrCodeInTerminal: true,
+            allowedNumbers: [],
+        },
+        memoryManager);
 
     messageManager.registerInputAdapter(telegramAdapter);
     // messageManager.registerInputAdapter(messageService);
-    // messageManager.registerInputAdapter(whatsappAdapter)
+    messageManager.registerInputAdapter(whatsappAdapter)
     messageManager.startAll();
 
     errorHandler.setManager(messageManager)

@@ -1,6 +1,6 @@
 import {Telegraf} from 'telegraf';
 import {Logger} from "@/modules/logger/Logger";
-import {IMessage, PlatformEnum} from "@/modules/adapters/interfaces/IMessage";
+import {IMessage} from "@/modules/adapters/interfaces/IMessage";
 import * as QRCode from 'qrcode';
 import {ITelegramAdminConfig} from "@/modules/adapters/telegram/interfaces/ITelegramAdminConfig";
 import {IAdminService} from "@/modules/adapters/interfaces/IAdminService";
@@ -87,13 +87,22 @@ export class TelegramAdminService implements IAdminService {
         }
     }
 
-    createTopicName(userId: number, platform: string): string {
-        return `User_${userId} (${platform})`;
+    createTopicName(user: User): string {
+        const namePart = user.telegramUsername
+            ? `@${user.telegramUsername}`
+            : user.phoneNumber
+                ? user.phoneNumber
+                : user.id;
+
+        const platformPart = user.platform;
+
+        return `${namePart} | ${platformPart}`;
     }
+
 
     async createUserTopic(user: User): Promise<number> {
         try {
-            const topicName = this.createTopicName(user.id, user.platform)
+            const topicName = this.createTopicName(user)
 
             const forumTopic = await this.bot.telegram.createForumTopic(
                 this.config.adminGroupChatId,
@@ -237,7 +246,7 @@ export class TelegramAdminService implements IAdminService {
             );
 
             lines.push(
-                `ッ <b>Никнейм:</b> @${user.username}`,
+                `ッ <b>Никнейм:</b> @${user.telegramUsername}`,
                 ''
             );
 
@@ -346,14 +355,13 @@ export class TelegramAdminService implements IAdminService {
             //todo: выпилить userService
             const userService = new UserService();
             const user = await userService.findUser({
-                platform: PlatformEnum.TELEGRAM,
                 telegramTopicId: threadId,
             });
 
             if (!user) return;
 
             DomainEvents.publish("OperatorReply", {
-                telegramChatId: user.telegramChatId,
+                user: user,
                 text: msg.text
             });
         });
@@ -375,18 +383,23 @@ export class TelegramAdminService implements IAdminService {
                 {inline_keyboard: keyboard}
             );
 
-            
+
             const options: any = {}
             if (this.config.qrCodeTopicId) {
                 options.message_thread_id = this.config.qrCodeTopicId;
             }
 
 
+            const chatIdShort = this.config.adminGroupChatId.toString().replace(/^-100/, '');
+            const threadId = this.config.operatorNotificationHelpUserTopicId;
+            const topicUrl = `https://t.me/c/${chatIdShort}/${user?.telegramTopicId}`;
+
             await this.bot.telegram.sendMessage(
                 this.config.adminGroupChatId,
-                `Нужна помощь ${userId}`,
+                `Нужна помощь пользователю <a href="${topicUrl}">открыть тему</a>`,
                 {
-                    message_thread_id: this.config.operatorNotificationHelpUserTopicId,
+                    message_thread_id: threadId,
+                    parse_mode: 'HTML',
                 }
             );
 

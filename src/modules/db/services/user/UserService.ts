@@ -68,7 +68,7 @@ export class UserService {
     }
 
     async findUser(
-        userData: CreateUserDto & { id?: number }
+        userData: Partial<CreateUserDto> & { id?: number }
     ): Promise<User | null> {
         const identifierFields = [
             userData.id && {id: userData.id},
@@ -257,6 +257,7 @@ export class UserService {
                     ...baseDto,
                     telegramId: message.userId,
                     telegramUsername: message.metadata?.userName,
+                    telegramChatId: parseFloat(message.chatId)
                 };
 
             case 'whatsapp':
