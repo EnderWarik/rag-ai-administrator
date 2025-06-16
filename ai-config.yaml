@@ -146,4 +146,37 @@ functions:
       - "Можете записать телефон 89031234567"
       - "Вот мой номер: +79261234567"
 
-
+  - name: connectOperator
+    description: Соединить с живым оператором
+    enabled: true
+    parameters:
+      - name: reason
+        type: string
+        description: Причина обращения к оператору
+        required: true
+    conditions:
+      - type: keyword
+        value:
+          - оператор
+          - менеджер
+          - администратор
+          - человек
+          - позовите
+          - соедините
+          - переведите
+          - хочу поговорить
+        operator: contains
+        score: 5
+      - type: keyword
+        value:
+          - жалоба
+          - претензия
+          - недоволен
+          - возмущен
+          - скандал
+        operator: contains
+        score: 10
+    examples:
+      - "Позовите менеджера"
+      - "Хочу пожаловаться на обслуживание"
+      - "Соедините меня с человеком"

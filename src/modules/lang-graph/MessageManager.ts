@@ -61,7 +61,6 @@ export default class MessageManager {
 
 
             if (user.isOperatorHandle && user.telegramTopicId) {
-                console.log(user.telegramTopicId);
                 await this.adminService.sendMessageToTopic(user.telegramTopicId, message.content, "ошибка отправки сообщения клиента при работе оператора")
                 return;
             }
@@ -83,7 +82,7 @@ export default class MessageManager {
 
             const result = await app.invoke({
                 currentHumanMessage: humanMessage,
-                userId: message.userId,
+                userId: user.id,
                 platform: message.platform
             }, config);
             const responseMessages = result.messages;

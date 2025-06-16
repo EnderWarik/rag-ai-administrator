@@ -35,7 +35,6 @@ export class TelegramAdapter implements IInputMessageAdapter {
             });
 
             //todo: выпилить это
-
             await this.memoryManager.saveMessage(
                 user?.id,
                 user?.platform,

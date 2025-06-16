@@ -29,8 +29,11 @@ export class ConversationService implements IConversationService {
             },
         }));
 
+
         await this.repository.save(conversations);
         this.logger.debug(`Сохранено ${messages.length} сообщений для ${userId}`);
+
+        await this.getMessages(userId)
     }
 
     async getMessages(userId: string, limit = 50): Promise<Conversation[]> {

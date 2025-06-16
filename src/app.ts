@@ -24,6 +24,7 @@ import {LoggerFactory} from "@/modules/logger/LoggerFactory";
 import {DomainEvents} from "@/modules/events/DomainEvents";
 import {PlatformEnum} from "@/modules/adapters/interfaces/IMessage";
 import {IAdminService} from "@/modules/adapters/interfaces/IAdminService";
+import {connectOperator} from "@/examples/functions/connectOperator";
 
 dotenv.config();
 
@@ -36,6 +37,8 @@ async function main() {
         adminGroupChatId: process.env.TELEGRAM_ADMIN_GROUP_ID!,
         qrCodeTopicId: parseInt(process.env.TELEGRAM_QR_TOPIC_ID || '0') || undefined,
         errorTopicId: parseInt(process.env.TELEGRAM_ERROR_TOPIC_ID || '0') || undefined,
+        operatorNotificationHelpUserTopicId: parseInt(process.env.TELEGRAM_OPERATOR_NOTIFICATION_HELP_USER_TOPIC_ID || '0') || undefined,
+
         // adminUserIds: [
         //     process.env.TELEGRAM_ADMIN_USER_ID!, // ID главного админа
         // ]
@@ -67,6 +70,7 @@ async function main() {
     const toolsManager = new ToolsManager(config);
     toolsManager.registerFunctionHandlers({
         phone_client,
+        connectOperator
     });
 
 

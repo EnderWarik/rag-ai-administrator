@@ -2,6 +2,7 @@ export interface ITelegramAdminConfig {
     botToken: string;
     adminGroupChatId: string;
     qrCodeTopicId?: number;
+    operatorNotificationHelpUserTopicId?: number;
     adminUserIds?: string[];
     errorTopicId?: number;
     qrCodeSettings?: {

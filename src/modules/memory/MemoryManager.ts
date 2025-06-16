@@ -113,6 +113,7 @@ export class MemoryManager {
                 }
             );
 
+
             const lastUserMessage = recentMessages
                 .filter(msg => msg.messageType === 'human')
                 .pop();

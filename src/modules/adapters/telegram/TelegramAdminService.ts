@@ -139,7 +139,6 @@ export class TelegramAdminService implements IAdminService {
         const userService = new UserService()
         await userService.updateUser(user.id, {telegramWelcomeMessageId: sent.message_id});
 
-        console.log("Pin message", user.telegramTopicId, sent.message_id)
         // @ts-ignore
         await this.bot.telegram.pinChatMessage(
             this.config.adminGroupChatId,
@@ -333,7 +332,6 @@ export class TelegramAdminService implements IAdminService {
         this.bot.on("message", async (msg) => {
             const threadId = msg.message.message_thread_id;
 
-            console.log("msg", !threadId, msg.from)
             if (!threadId || msg.from.is_bot) return;
 
             //todo: выпилить userService
@@ -343,7 +341,6 @@ export class TelegramAdminService implements IAdminService {
                 telegramTopicId: threadId,
             });
 
-            console.log("find user", user, threadId)
             if (!user) return;
 
             DomainEvents.publish("OperatorReply", {
@@ -352,6 +349,38 @@ export class TelegramAdminService implements IAdminService {
             });
         });
 
+
+        DomainEvents.subscribe("ConnectOperator", async (userId) => {
+            //todo: выпилить юзер сервайс
+            const userService = new UserService();
+            const user = await userService.findUser({id: userId});
+
+            await userService.setOperatorHandle(userId, true)
+            const msgId = user?.telegramWelcomeMessageId!;
+
+            const keyboard = this.buildModeKeyboard(true, user);
+            await this.bot.telegram.editMessageReplyMarkup(
+                this.config.adminGroupChatId,
+                user.telegramWelcomeMessageId!,
+                undefined,
+                {inline_keyboard: keyboard}
+            );
+
+            const options: any = {}
+            if (this.config.qrCodeTopicId) {
+                options.message_thread_id = this.config.qrCodeTopicId;
+            }
+
+
+            await this.bot.telegram.sendMessage(
+                this.config.adminGroupChatId,
+                `Нужна помощь ${userId}`,
+                {
+                    message_thread_id: this.config.operatorNotificationHelpUserTopicId,
+                }
+            );
+
+        })
     }
 
     private buildModeKeyboard(isOperatorHandle: boolean, user: User) {

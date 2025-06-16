@@ -10,6 +10,7 @@ interface EventMap {
         telegramChatId: number,
         text: string | undefined
     }
+    ConnectOperator: number
 }
 
 export class DomainEvents {
