@@ -323,6 +323,15 @@ export class TelegramAdminService implements IAdminService {
                     undefined,
                     {inline_keyboard: keyboard}
                 );
+
+
+                await this.bot.telegram.sendMessage(
+                    this.config.adminGroupChatId,
+                    `✅ Режим переключён на ${isOperatorHandle ? '«операторский»' : '«пользовательский»'}!`,
+                    {message_thread_id: user?.telegramTopicId}
+                );
+
+
                 await ctx.answerCbQuery();
             } catch (error) {
                 this.logger.error('Ошибка обработки callback:', error as Error);
@@ -366,6 +375,7 @@ export class TelegramAdminService implements IAdminService {
                 {inline_keyboard: keyboard}
             );
 
+            
             const options: any = {}
             if (this.config.qrCodeTopicId) {
                 options.message_thread_id = this.config.qrCodeTopicId;

@@ -138,8 +138,7 @@ export class GraphController {
                         );
                         memoryContext += formattedMemories;
                     }
-
-                    console.log("11", context.recentMessages)
+                    
                     this.logger.debug("Контекст памяти подготовлен", {
                         userId: state.userId,
                         hasSummary: !!context.summary,
