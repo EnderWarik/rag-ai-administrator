@@ -25,6 +25,7 @@ import {DomainEvents} from "@/modules/events/DomainEvents";
 import {PlatformEnum} from "@/modules/adapters/interfaces/IMessage";
 import {IAdminService} from "@/modules/adapters/interfaces/IAdminService";
 import {connectOperator} from "@/examples/functions/connectOperator";
+import {EnvConfigManager} from "@/modules/config/EnvConfigManager";
 
 dotenv.config();
 
@@ -150,21 +151,9 @@ function main2() {
 
     const appLogger = LoggerFactory.create("app")
 
+    const envConfigManager = new EnvConfigManager()
 
-    validateEnvKeys(["TELEGRAM_ADMIN_BOT_TOKEN", "TELEGRAM_ADMIN_GROUP_ID", "TELEGRAM_QR_TOPIC_ID"]);
-    const telegramAdminConfig = {
-        botToken: process.env.TELEGRAM_ADMIN_BOT_TOKEN!,
-        adminGroupChatId: process.env.TELEGRAM_ADMIN_GROUP_ID!,
-        qrCodeTopicId: parseInt(process.env.TELEGRAM_QR_TOPIC_ID || '0') || undefined,
-        errorTopicId: parseInt(process.env.TELEGRAM_ERROR_TOPIC_ID || '0') || undefined,
-        operatorNotificationHelpUserTopicId: parseInt(process.env.TELEGRAM_OPERATOR_NOTIFICATION_HELP_USER_TOPIC_ID || '0') || undefined,
-
-        // adminUserIds: [
-        //     process.env.TELEGRAM_ADMIN_USER_ID!, // ID главного админа
-        // ]
-    };
-
-    const telegramAdmin = new TelegramAdminService(telegramAdminConfig);
+    const telegramAdmin = new TelegramAdminService(envConfigManager.getTelegramAdminConfig());
 
     LoggerFactory.setAdminService(telegramAdmin)
 
