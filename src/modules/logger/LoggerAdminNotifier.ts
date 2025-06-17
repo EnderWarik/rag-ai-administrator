@@ -5,20 +5,21 @@ import {ILogContext} from "@/modules/logger/interfaces/ILogContext";
 import {IErrorLogData} from "@/modules/adapters/telegram/TelegramAdminService";
 
 export class LoggerAdminNotifier extends Logger {
-    private adminService?: IAdminService;
+    private adminService: IAdminService;
 
     constructor(
         config: ILoggerConfig,
-        adminService?: IAdminService
+        private adminServiceGetter: () => IAdminService
     ) {
         super(config);
-        this.adminService = adminService;
+
     }
 
     error(message: string, error?: Error, context: ILogContext = {}): void {
         super.error(message, error, context);
 
-        if (this.adminService) {
+        const adminService = this.getAdminService()
+        if (adminService) {
             const errorData: IErrorLogData = {
                 message,
                 error,
@@ -28,10 +29,23 @@ export class LoggerAdminNotifier extends Logger {
                 platform: context.platform as string
             };
 
-            this.adminService.logError(errorData).catch(telegramError => {
-                //чтобы не было рекурсии
+            adminService.logError(errorData).catch(telegramError => {
+                //console.error чтобы не было рекурсии
                 console.error('Telegram error notification failed:', telegramError);
             });
         }
     }
+
+    private getAdminService(): IAdminService | null {
+
+        if (!this.adminService) {
+            const adminService = this.adminServiceGetter();
+            if (!adminService) {
+                return null
+            }
+            this.adminService = adminService
+        }
+        return this.adminService;
+    }
+
 }

@@ -7,7 +7,7 @@ export class QdrantService {
     private qdrantApiKey?: string;
 
     constructor(qdrantUrl: string, qdrantApiKey?: string) {
-        this.logger = LoggerFactory.createWithAdminNotifier('QdrantService');
+        this.logger = LoggerFactory.create('QdrantService');
         this.qdrantUrl = qdrantUrl;
         this.qdrantApiKey = qdrantApiKey;
     }

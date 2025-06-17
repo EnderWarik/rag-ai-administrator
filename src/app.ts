@@ -49,7 +49,7 @@ async function main() {
     LoggerFactory.setAdminService(telegramAdmin)
 
     regHandlers(telegramAdmin)
-    const appLogger = LoggerFactory.createWithAdminNotifier("app")
+    const appLogger = LoggerFactory.create("app")
     //todo: добавить алерт топик
     appLogger.debug("Приложение начало работу");
     await initDataSource();
@@ -59,8 +59,8 @@ async function main() {
 
     validateEnvKeys(["OPENAI_API_KEY", "QDRANT_URL", "QDRANT_API_KEY", "TELEGRAM_BOT_TOKEN"]);
 
-    const configManager = new AIConfigManager(process.env.AI_CONFIG_PATH);
-    const config = configManager.getConfig()
+    // const configManager = new AIConfigManager(process.env.AI_CONFIG_PATH);
+    // const config = configManager.getConfig()
 
     // const messageService: IInputMessageAdapter = new ConsoleAdapter();
 
@@ -133,14 +133,31 @@ async function main() {
     appLogger.debug("Приложение успешно инициализировано");
 }
 
-main().catch((error) => {
-    const appLogger = LoggerFactory.createWithAdminNotifier("app")
-    appLogger.error("Глобальная ошибка, завершение программа", error);
-    process.exit(1);
-});
+// main().catch((error) => {
+//     const appLogger = LoggerFactory.createWithAdminNotifier("app")
+//     appLogger.error("Глобальная ошибка, завершение программа", error);
+//     process.exit(1);
+// });
 
 function regHandlers(adminService: IAdminService) {
     DomainEvents.subscribe("QRCodeGenerated", qr =>
         adminService.sendQRCode(qr, PlatformEnum.WHATSAPP)
     );
 }
+
+
+function main2() {
+
+    const appLogger = LoggerFactory.create("app")
+
+    const configManager = new AIConfigManager(process.env.AI_CONFIG_PATH);
+    const config = configManager.getConfig()
+
+
+}
+
+main().catch((error) => {
+    const appLogger = LoggerFactory.create("app")
+    appLogger.error("Глобальная ошибка, завершение программа", error);
+    process.exit(1);
+});

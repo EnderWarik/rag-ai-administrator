@@ -6,7 +6,7 @@ import {DomainEvents} from "@/modules/events/DomainEvents";
 export const connectOperator = traceable(
     async (context: EnhancedState, params: { reason: string }) => {
         //todo: добаввить краткую характиристику диалога при коннекте с оператором
-        const appLogger = LoggerFactory.createWithAdminNotifier("app")
+        const appLogger = LoggerFactory.create("app")
         appLogger.debug("Запрос на соединение с оператором", params);
 
         try {

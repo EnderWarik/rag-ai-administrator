@@ -6,7 +6,7 @@ const getCurrentTime = traceable(
         const timezone = params.timezone || 'Europe/Moscow';
         const now = new Date();
 
-        const appLogger = LoggerFactory.createWithAdminNotifier("app")
+        const appLogger = LoggerFactory.create("app")
         try {
             const time = now.toLocaleTimeString('ru-RU', {
                 timeZone: timezone,

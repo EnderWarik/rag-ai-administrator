@@ -11,7 +11,7 @@ export default class PromptGenerator {
     constructor(config: IAIConfig, modelPrompt?: string) {
         this.config = config;
         if (modelPrompt) this.modelPrompt = modelPrompt;
-        this.logger = LoggerFactory.createWithAdminNotifier("AIConfigManager");
+        this.logger = LoggerFactory.create("AIConfigManager");
     }
 
 

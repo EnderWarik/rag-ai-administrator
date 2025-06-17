@@ -24,7 +24,7 @@ export class MemoryManager {
         shortTermStorage: IShortTermMemory,
         summaryModel: BaseChatModel
     ) {
-        this.logger = LoggerFactory.createWithAdminNotifier('MemoryManager');
+        this.logger = LoggerFactory.create('MemoryManager');
         this.config = config;
         this.extractor = extractor;
         this.longTermStorage = longTermStorage;

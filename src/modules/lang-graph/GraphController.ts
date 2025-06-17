@@ -79,7 +79,7 @@ export class GraphController {
         memoryManager: MemoryManager,
         memoryConfig: IMemoryConfig
     }) {
-        this.logger = LoggerFactory.createWithAdminNotifier("GraphController");
+        this.logger = LoggerFactory.create("GraphController");
         this.aiModel = aiModel;
         this.baseSystemPrompt = promptGenerator.generateEnhancedSystemPrompt();
         this.toolsManager = toolsManager;
@@ -138,7 +138,7 @@ export class GraphController {
                         );
                         memoryContext += formattedMemories;
                     }
-                    
+
                     this.logger.debug("Контекст памяти подготовлен", {
                         userId: state.userId,
                         hasSummary: !!context.summary,
@@ -301,7 +301,6 @@ export class GraphController {
                 .addEdge(AgentNodeEnum.memoryExtraction, AgentNodeEnum.memoryInjection)
                 .addEdge(AgentNodeEnum.memoryInjection, AgentNodeEnum.agent)
 
-                //todo: проверить нужна ли нода сумаризации
                 .addConditionalEdges(AgentNodeEnum.agent, shouldContinueAfterAgent, {
                     [AgentNodeEnum.tools]: AgentNodeEnum.tools,
                     [AgentNodeEnum.summarization]: AgentNodeEnum.summarization,

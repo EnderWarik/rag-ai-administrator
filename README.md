@@ -151,3 +151,5 @@ functions: # array of objects
 
 to run
 docker-compose up -d
+
+AI_CONFIG_PATH путь до конфига аии, по умолчанию /ai-config.yaml

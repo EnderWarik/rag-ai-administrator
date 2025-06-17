@@ -22,7 +22,7 @@ export const AppDataSource = new DataSource({
 });
 
 export async function initDataSource(): Promise<void> {
-    const logger = LoggerFactory.createWithAdminNotifier("AppDataSource");
+    const logger = LoggerFactory.create("AppDataSource");
     try {
         await AppDataSource.initialize()
         logger.info("Подключение к бд успешно")

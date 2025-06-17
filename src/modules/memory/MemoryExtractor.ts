@@ -10,7 +10,7 @@ export class MemoryExtractor implements IMemoryExtractor {
     private model: BaseChatModel;
 
     constructor(model: BaseChatModel) {
-        this.logger = LoggerFactory.createWithAdminNotifier('MemoryExtractor');
+        this.logger = LoggerFactory.create('MemoryExtractor');
         this.model = model;
     }
 

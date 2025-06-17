@@ -14,7 +14,7 @@ export class ConsoleAdapter implements IInputMessageAdapter {
     private currentUserId = 'console-user';
 
     constructor() {
-        this.logger = LoggerFactory.createWithAdminNotifier("ConsoleAdapter");
+        this.logger = LoggerFactory.create("ConsoleAdapter");
     }
 
     async start(): Promise<void> {

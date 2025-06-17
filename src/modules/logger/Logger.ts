@@ -132,18 +132,19 @@ export class Logger {
         if (error) {
             const errorMessage = this.colorize(`  Error: ${logEntry.error.message}`, this.colors.red);
             output(errorMessage);
-        }
 
-        if (this.config.environment === 'production') {
-            output(JSON.stringify(logEntry));
+            if (error.stack) {
+                const stackLines = error.stack.split('\n').slice(1);
+                stackLines.forEach(line => {
+                    output(this.colorize(`    ${line}`, this.colors.red));
+                });
+            }
         }
+        //
+        // if (this.config.environment === 'production') {
+        //     output(JSON.stringify(logEntry));
+        // }
 
-        if (error && error.stack) {
-            const stackLines = error.stack.split('\n').slice(1);
-            stackLines.forEach(line => {
-                output(this.colorize(`    ${line}`, this.colors.red));
-            });
-        }
     }
 }
 

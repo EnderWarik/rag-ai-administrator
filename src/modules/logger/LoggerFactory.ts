@@ -3,34 +3,24 @@ import {LoggerAdminNotifier} from "@/modules/logger/LoggerAdminNotifier";
 import {Logger} from "@/modules/logger/Logger";
 import {ILoggerConfig} from "@/modules/logger/interfaces/ILoggerConfig";
 import {LogLevelEnum} from "@/modules/logger/enums/LogLevelEnum";
-import {LazyLoggerAdminNotifier} from "@/modules/logger/LazyLoggerAdminNotifier";
 import * as process from "node:process";
 
 export class LoggerFactory {
     private static adminService: IAdminService | null = null;
+    private static isAdminErrorNotifierEnable = process.env.ADMIN_ERROR_NOTIFIER_ENABLE === "true"
 
     static setAdminService(adminService: IAdminService) {
         this.adminService = adminService;
     }
 
-    static createWithAdminNotifier(serviceName: string) {
+    static create(serviceName: string) {
 
         const config = this.getConfig(serviceName);
 
-        if (process.env.ADMIN_ERROR_NOTIFIER_ENABLE === "true") {
-
-            if (!this.adminService) {
-                return new LazyLoggerAdminNotifier(config, () => this.adminService!);
-            }
-
-            return new LoggerAdminNotifier(config, this.adminService);
+        if (this.isAdminErrorNotifierEnable) {
+            return new LoggerAdminNotifier(config, () => this.adminService!);
         }
 
-        return this.create(serviceName)
-    }
-
-    static create(serviceName: string): Logger {
-        const config = this.getConfig(serviceName);
         return new Logger(config);
     }
 

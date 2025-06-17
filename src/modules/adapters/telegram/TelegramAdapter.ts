@@ -19,7 +19,7 @@ export class TelegramAdapter implements IInputMessageAdapter {
     private memoryManager: MemoryManager;
 
     constructor(token: string, memoryManager: MemoryManager) {
-        this.logger = LoggerFactory.createWithAdminNotifier("TelegramAdapter");
+        this.logger = LoggerFactory.create("TelegramAdapter");
         this.memoryManager = memoryManager
         this.bot = new Telegraf(token);
         this.setupHandlers();

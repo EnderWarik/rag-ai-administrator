@@ -26,7 +26,7 @@ export default class MessageManager {
         userService: UserService,
         memoryManager: MemoryManager
     ) {
-        this.logger = LoggerFactory.createWithAdminNotifier("MessageManager");
+        this.logger = LoggerFactory.create("MessageManager");
         this.graphPromise = graphPromise;
         this.adminService = adminService;
         this.userService = userService
@@ -46,7 +46,6 @@ export default class MessageManager {
 
         try {
 
-            await this.userService.deleteUser(18)
             const dto = this.userService.createUserDtoFromMessage(message)
             let user = await this.userService.findUser(dto)
 

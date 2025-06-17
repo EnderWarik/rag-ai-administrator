@@ -2,7 +2,7 @@ import {LoggerFactory} from "@/modules/logger/LoggerFactory";
 
 export function LogMethod(target: any, propertyName: string, descriptor: PropertyDescriptor) {
     const method = descriptor.value;
-    const logger = LoggerFactory.createWithAdminNotifier(target.constructor.name);
+    const logger = LoggerFactory.create(target.constructor.name);
 
     descriptor.value = async function (...args: any[]) {
         const endTimer = logger.time(`${propertyName}`);

@@ -18,7 +18,7 @@ class TelegramNotificationService {
     constructor() {
         const botToken = process.env.TELEGRAM_BOT_TOKEN;
         const chatId = process.env.TELEGRAM_SUPERGROUP_CHAT_ID;
-        this.logger = LoggerFactory.createWithAdminNotifier("app")
+        this.logger = LoggerFactory.create("app")
 
         if (!botToken || !chatId) {
             throw new Error('Не настроены параметры Telegram для уведомлений');
@@ -147,7 +147,7 @@ class TelegramNotificationService {
 
 const phone_client = traceable(
     async (context: EnhancedState, params: PhoneClientParams) => {
-        const logger = LoggerFactory.createWithAdminNotifier("phone_client")
+        const logger = LoggerFactory.create("phone_client")
         logger.debug("Обработка лида от Майка", {
             userName: params.userName,
             userPhone: params.userPhone,
