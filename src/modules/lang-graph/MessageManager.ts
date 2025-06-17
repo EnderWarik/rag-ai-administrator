@@ -26,7 +26,7 @@ export default class MessageManager {
         userService: UserService,
         memoryManager: MemoryManager
     ) {
-        this.logger = LoggerFactory.create("MessageManager");
+        this.logger = LoggerFactory.create(this.constructor.name);
         this.graphPromise = graphPromise;
         this.adminService = adminService;
         this.userService = userService

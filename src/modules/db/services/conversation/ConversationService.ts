@@ -12,7 +12,7 @@ export class ConversationService implements IConversationService {
 
     constructor() {
         this.repository = AppDataSource.getRepository(Conversation);
-        this.logger = LoggerFactory.create('ConversationRepository');
+        this.logger = LoggerFactory.create(this.constructor.name);
     }
 
     async saveMessages(userId: string, messages: BaseMessage[]): Promise<void> {

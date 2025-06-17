@@ -11,7 +11,7 @@ export class SummaryService implements ISummaryService {
 
     constructor() {
         this.repository = AppDataSource.getRepository(Summary);
-        this.logger = LoggerFactory.create('SummaryRepository');
+        this.logger = LoggerFactory.create(this.constructor.name);
     }
 
     async getSummary(userId: string): Promise<string | null> {

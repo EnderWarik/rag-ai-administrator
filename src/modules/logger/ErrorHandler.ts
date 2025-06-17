@@ -8,7 +8,7 @@ export class ErrorHandler {
     private logger: Logger
 
     constructor() {
-        this.logger = LoggerFactory.create("ErrorHandler");
+        this.logger = LoggerFactory.create(this.constructor.name);
     }
 
     setManager(messageManager: MessageManager) {

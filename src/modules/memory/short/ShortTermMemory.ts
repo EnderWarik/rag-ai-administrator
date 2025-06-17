@@ -23,7 +23,7 @@ export class ShortTermMemory implements IShortTermMemory {
         conversationRepo: IConversationService,
         summaryRepo: ISummaryService
     ) {
-        this.logger = LoggerFactory.create('ShortTermMemory');
+        this.logger = LoggerFactory.create(this.constructor.name);
         this.conversationService = conversationRepo;
         this.summaryRepo = summaryRepo;
     }

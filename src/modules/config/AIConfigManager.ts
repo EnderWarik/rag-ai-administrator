@@ -16,7 +16,7 @@ export class AIConfigManager {
     private configPath: string;
 
     constructor(configPath: string | undefined) {
-        this.logger = LoggerFactory.create("AIConfigManager");
+        this.logger = LoggerFactory.create(this.constructor.name);
         this.configPath = configPath || "./ai-config.yaml";
         this.config = this.loadConfig();
 

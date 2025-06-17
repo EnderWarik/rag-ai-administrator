@@ -26,7 +26,7 @@ export class TelegramAdminService implements IAdminService {
 
     constructor(config: ITelegramAdminConfig) {
         this.config = config
-        this.logger = LoggerFactory.create("TelegramAdminService");
+        this.logger = LoggerFactory.create(this.constructor.name);
         this.bot = new Telegraf(config.botToken);
 
         this.setupBotHandlers();

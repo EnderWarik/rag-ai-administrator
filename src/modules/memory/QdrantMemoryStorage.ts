@@ -19,7 +19,7 @@ export class QdrantMemoryStorage implements IMemoryStorage {
         embeddingModel: string = 'text-embedding-3-small',
         collectionName: string = 'memories'
     ) {
-        this.logger = LoggerFactory.create('QdrantMemoryStorage');
+        this.logger = LoggerFactory.create(this.constructor.name);
         this.collectionName = collectionName;
         this.qdrantService = new QdrantService(qdrantUrl, qdrantApiKey);
         this.embeddings = new OpenAIEmbeddings({

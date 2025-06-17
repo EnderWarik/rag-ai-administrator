@@ -79,7 +79,7 @@ export class GraphController {
         memoryManager: MemoryManager,
         memoryConfig: IMemoryConfig
     }) {
-        this.logger = LoggerFactory.create("GraphController");
+        this.logger = LoggerFactory.create(this.constructor.name);
         this.aiModel = aiModel;
         this.baseSystemPrompt = promptGenerator.generateEnhancedSystemPrompt();
         this.toolsManager = toolsManager;

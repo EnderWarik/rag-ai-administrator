@@ -16,7 +16,7 @@ export default class ToolsManager {
     // private currentContext: EnhancedState;
 
     constructor(config: IAIConfig) {
-        this.logger = LoggerFactory.create("ToolsManager");
+        this.logger = LoggerFactory.create(this.constructor.name);
         this.config = config;
         this.initializeFunctionTools();
     }

@@ -30,23 +30,23 @@ dotenv.config();
 
 async function main() {
     //todo: проверить необходимость всех энвов
-
-    validateEnvKeys(["TELEGRAM_ADMIN_BOT_TOKEN", "TELEGRAM_ADMIN_GROUP_ID", "TELEGRAM_QR_TOPIC_ID"]);
-    const telegramAdminConfig = {
-        botToken: process.env.TELEGRAM_ADMIN_BOT_TOKEN!,
-        adminGroupChatId: process.env.TELEGRAM_ADMIN_GROUP_ID!,
-        qrCodeTopicId: parseInt(process.env.TELEGRAM_QR_TOPIC_ID || '0') || undefined,
-        errorTopicId: parseInt(process.env.TELEGRAM_ERROR_TOPIC_ID || '0') || undefined,
-        operatorNotificationHelpUserTopicId: parseInt(process.env.TELEGRAM_OPERATOR_NOTIFICATION_HELP_USER_TOPIC_ID || '0') || undefined,
-
-        // adminUserIds: [
-        //     process.env.TELEGRAM_ADMIN_USER_ID!, // ID главного админа
-        // ]
-    };
-
-    const telegramAdmin = new TelegramAdminService(telegramAdminConfig);
-
-    LoggerFactory.setAdminService(telegramAdmin)
+    //
+    // validateEnvKeys(["TELEGRAM_ADMIN_BOT_TOKEN", "TELEGRAM_ADMIN_GROUP_ID", "TELEGRAM_QR_TOPIC_ID"]);
+    // const telegramAdminConfig = {
+    //     botToken: process.env.TELEGRAM_ADMIN_BOT_TOKEN!,
+    //     adminGroupChatId: process.env.TELEGRAM_ADMIN_GROUP_ID!,
+    //     qrCodeTopicId: parseInt(process.env.TELEGRAM_QR_TOPIC_ID || '0') || undefined,
+    //     errorTopicId: parseInt(process.env.TELEGRAM_ERROR_TOPIC_ID || '0') || undefined,
+    //     operatorNotificationHelpUserTopicId: parseInt(process.env.TELEGRAM_OPERATOR_NOTIFICATION_HELP_USER_TOPIC_ID || '0') || undefined,
+    //
+    //     // adminUserIds: [
+    //     //     process.env.TELEGRAM_ADMIN_USER_ID!, // ID главного админа
+    //     // ]
+    // };
+    //
+    // const telegramAdmin = new TelegramAdminService(telegramAdminConfig);
+    //
+    // LoggerFactory.setAdminService(telegramAdmin)
 
     regHandlers(telegramAdmin)
     const appLogger = LoggerFactory.create("app")
@@ -149,6 +149,25 @@ function regHandlers(adminService: IAdminService) {
 function main2() {
 
     const appLogger = LoggerFactory.create("app")
+
+
+    validateEnvKeys(["TELEGRAM_ADMIN_BOT_TOKEN", "TELEGRAM_ADMIN_GROUP_ID", "TELEGRAM_QR_TOPIC_ID"]);
+    const telegramAdminConfig = {
+        botToken: process.env.TELEGRAM_ADMIN_BOT_TOKEN!,
+        adminGroupChatId: process.env.TELEGRAM_ADMIN_GROUP_ID!,
+        qrCodeTopicId: parseInt(process.env.TELEGRAM_QR_TOPIC_ID || '0') || undefined,
+        errorTopicId: parseInt(process.env.TELEGRAM_ERROR_TOPIC_ID || '0') || undefined,
+        operatorNotificationHelpUserTopicId: parseInt(process.env.TELEGRAM_OPERATOR_NOTIFICATION_HELP_USER_TOPIC_ID || '0') || undefined,
+
+        // adminUserIds: [
+        //     process.env.TELEGRAM_ADMIN_USER_ID!, // ID главного админа
+        // ]
+    };
+
+    const telegramAdmin = new TelegramAdminService(telegramAdminConfig);
+
+    LoggerFactory.setAdminService(telegramAdmin)
+
 
     const configManager = new AIConfigManager(process.env.AI_CONFIG_PATH);
     const config = configManager.getConfig()
