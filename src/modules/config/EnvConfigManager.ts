@@ -1,6 +1,14 @@
 import {ITelegramAdminConfig} from "@/modules/adapters/telegram/interfaces/ITelegramAdminConfig";
 import {LoggerFactory} from "@/modules/logger/LoggerFactory";
 import {Logger} from "@/modules/logger/Logger";
+import {
+    DEFAULT_AI_PATH,
+    DEFAULT_RABBIT_MQ_DLQ,
+    DEFAULT_RABBIT_MQ_RETRY_ATTEMPTS,
+    DEFAULT_RABBIT_MQ_RETRY_DELAY
+} from "@/modules/config/constants";
+import {IRabbitMQConfig} from "@/modules/messageQueue/interfaces/IRabbitMQConfig";
+import * as process from "node:process";
 
 export class EnvConfigManager {
 
@@ -26,6 +34,32 @@ export class EnvConfigManager {
             operatorNotificationHelpUserTopicId: parseInt(process.env.TELEGRAM_OPERATOR_NOTIFICATION_HELP_USER_TOPIC_ID!),
 
         };
+    }
+
+    getRabbitMQConfig(): IRabbitMQConfig {
+        this.validateEnvKeys([
+            "RABBITMQ_URL",
+            "RABBITMQ_EXCHANGE",
+            "RABBITMQ_QUEUE_MESSAGES",
+            "RABBITMQ_QUEUE_BATCHES",
+            "TELEGRAM_OPERATOR_NOTIFICATION_HELP_USER_TOPIC_ID"
+        ])
+
+        return {
+            url: process.env.RABBITMQ_URL!,
+            exchange: process.env.RABBITMQ_EXCHANGE!,
+            queues: {
+                messages: process.env.RABBITMQ_QUEUE_MESSAGES!,
+                messageBatches: process.env.RABBITMQ_QUEUE_BATCHES!,
+                deadLetter: process.env.RABBITMQ_QUEUE_DLQ || DEFAULT_RABBIT_MQ_DLQ,
+            },
+            retryAttempts: parseFloat(process.env.RABBITMQ_RETRY_ATTEMPTS || "0") || DEFAULT_RABBIT_MQ_RETRY_ATTEMPTS,
+            retryDelay: parseFloat(process.env.RABBITMQ_RETRY_DELAY || "0") || DEFAULT_RABBIT_MQ_RETRY_DELAY,
+        }
+    }
+
+    getAiConfigPath(): string {
+        return process.env.AI_CONFIG_PATH || DEFAULT_AI_PATH
     }
 
     validateEnvKeys(keys: string[]): void {

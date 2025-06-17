@@ -55,7 +55,6 @@ export class TelegramAdminService implements IAdminService {
 
     async sendQRCode(qrCodeText: string, platform: string): Promise<void> {
         try {
-
             const qrImageBuffer = await this.generateQRCodeImage(qrCodeText);
 
             const caption =
@@ -121,7 +120,7 @@ export class TelegramAdminService implements IAdminService {
     async checkTopicExists(topicId: number): Promise<boolean> {
         try {
             const chat = await this.bot.telegram.getChat(topicId);
-            return true;
+            return !!chat;
         } catch (error) {
             return false;
         }

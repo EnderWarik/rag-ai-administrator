@@ -15,9 +15,9 @@ export class AIConfigManager {
     private config: IAIConfig;
     private configPath: string;
 
-    constructor(configPath: string | undefined) {
+    constructor(configPath: string) {
         this.logger = LoggerFactory.create(this.constructor.name);
-        this.configPath = configPath || "./ai-config.yaml";
+        this.configPath = configPath;
         this.config = this.loadConfig();
 
     }
@@ -38,7 +38,7 @@ export class AIConfigManager {
                 config = JSON.parse(configFile);
             }
 
-            this.logger.debug("Конфигурация загружена", config);
+            // this.logger.debug("Конфигурация загружена", config);
             this.logger.info("Конфигурация успешно загружена");
             return this.validateConfig(config);
         } catch (error) {

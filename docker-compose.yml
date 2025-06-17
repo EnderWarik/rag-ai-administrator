@@ -46,13 +46,11 @@ services:
     hostname: rabbitmq
     restart: unless-stopped
 
-    # Только основные переменные окружения (не deprecated)
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-admin}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-password123}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-password}
       RABBITMQ_DEFAULT_VHOST: /
 
-    # Порты
     ports:
       - "${RABBITMQ_AMQP_PORT:-5672}:5672"
       - "${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"

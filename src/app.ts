@@ -2,7 +2,6 @@ import * as dotenv from "dotenv";
 import {GraphController} from "@/modules/lang-graph/GraphController";
 import {IAIModel} from "@/modules/ai/interfaces/IAIModel";
 import {OpenAIModel} from "@/modules/ai/OpenAIModel";
-import {validateEnvKeys} from "@/utils/envValidator";
 import {AIConfigManager} from "@/modules/config/AIConfigManager";
 import ToolsManager from "@/modules/lang-graph/ToolsManager";
 import MessageManager from "@/modules/lang-graph/MessageManager";
@@ -26,6 +25,7 @@ import {PlatformEnum} from "@/modules/adapters/interfaces/IMessage";
 import {IAdminService} from "@/modules/adapters/interfaces/IAdminService";
 import {connectOperator} from "@/examples/functions/connectOperator";
 import {EnvConfigManager} from "@/modules/config/EnvConfigManager";
+import {RabbitMQService} from "@/modules/messageQueue/RabbitMQService";
 
 dotenv.config();
 
@@ -58,7 +58,7 @@ async function main() {
     const errorHandler = new ErrorHandler();
     errorHandler.setupGlobalErrorHandling();
 
-    validateEnvKeys(["OPENAI_API_KEY", "QDRANT_URL", "QDRANT_API_KEY", "TELEGRAM_BOT_TOKEN"]);
+    // validateEnvKeys(["OPENAI_API_KEY", "QDRANT_URL", "QDRANT_API_KEY", "TELEGRAM_BOT_TOKEN"]);
 
     // const configManager = new AIConfigManager(process.env.AI_CONFIG_PATH);
     // const config = configManager.getConfig()
@@ -147,24 +147,29 @@ function regHandlers(adminService: IAdminService) {
 }
 
 
-function main2() {
+async function main2() {
 
     const appLogger = LoggerFactory.create("app")
 
     const envConfigManager = new EnvConfigManager()
 
+    //todo: сделать управление админ сервсом в другом месте
     const telegramAdmin = new TelegramAdminService(envConfigManager.getTelegramAdminConfig());
 
     LoggerFactory.setAdminService(telegramAdmin)
 
+    //
 
-    const configManager = new AIConfigManager(process.env.AI_CONFIG_PATH);
+    const rabbitMq = new RabbitMQService(envConfigManager.getRabbitMQConfig())
+    await rabbitMq.connect()
+
+    const configManager = new AIConfigManager(envConfigManager.getAiConfigPath());
     const config = configManager.getConfig()
 
 
 }
 
-main().catch((error) => {
+main2().catch((error) => {
     const appLogger = LoggerFactory.create("app")
     appLogger.error("Глобальная ошибка, завершение программа", error);
     process.exit(1);
