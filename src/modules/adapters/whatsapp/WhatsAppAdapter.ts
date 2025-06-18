@@ -25,7 +25,7 @@ export class WhatsAppAdapter implements IInputMessageAdapter {
     private memoryManager: MemoryManager;
     private whatsappMessageHandler: WhatsAppMessageHandler;
 
-    constructor(config: IWhatsAppAdapterConfig, whatsappMessageHandler: WhatsAppMessageHandler, memoryManager: MemoryManager) {
+    constructor(config: IWhatsAppAdapterConfig, whatsappMessageHandler: WhatsAppMessageHandler) {
         this.logger = LoggerFactory.create(this.constructor.name);
         this.config = {
             sessionPath: './whatsapp-session',

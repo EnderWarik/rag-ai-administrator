@@ -16,12 +16,12 @@ import {Logger} from "@/modules/logger/Logger";
 
 export class WhatsAppMessageHandler {
     private handlers: AWhatsAppMessageHandler[] = [];
-    private messageBuffer: IMessageBuffer;
-    private platform: PlatformEnum.WHATSAPP
+    private platform: PlatformEnum = PlatformEnum.WHATSAPP
     private logger: Logger
 
     constructor(
-        private messageBuilder: MessageBuilder
+        private messageBuilder: MessageBuilder,
+        private messageBuffer: IMessageBuffer
     ) {
         this.logger = LoggerFactory.create(this.constructor.name),
             this.initializeHandlers();

@@ -15,7 +15,7 @@ import {ShortTermMemory} from "@/modules/memory/short/ShortTermMemory";
 import {TelegramAdapter} from "@/modules/adapters/telegram/TelegramAdapter";
 import {phone_client} from "@/examples/functions/phoneClient";
 import {WhatsAppAdapter} from "@/modules/adapters/whatsapp/WhatsAppAdapter";
-import {TelegramAdminService} from "@/modules/adapters/telegram/TelegramAdminService";
+import {TelegramAdminService} from "@/modules/adapters/admin/TelegramAdminService";
 import {ErrorHandler} from "@/modules/logger/ErrorHandler";
 import {UserService} from "@/modules/db/services/user/UserService";
 import {LoggerFactory} from "@/modules/logger/LoggerFactory";
@@ -180,7 +180,11 @@ async function main2() {
     telegramMessageHandler.setupHandlers()
 
 
-    const whatsappMessageHandler = new WhatsAppMessageHandler(messageBuilder)
+    const messageBuffer2 = new MessageBuffer(envConfigManager.getMessageBufferConfig(), messageProcessor)
+    const whatsappMessageHandler = new WhatsAppMessageHandler(messageBuilder, messageBuffer2)
+    const whatsappAdapter = new WhatsAppAdapter(envConfigManager.getWhatsAppAdapterConfig(), whatsappMessageHandler)
+
+    whatsappAdapter.start()
 }
 
 main2().catch((error) => {

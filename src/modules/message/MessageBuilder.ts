@@ -58,9 +58,15 @@ export class MessageBuilder {
 
 
     build(): IMessage {
-        if (!this.message.id || !this.message.platform || !this.message.type ||
-            !this.message.userId || !this.message.chatId ||
-            this.message.content === undefined || !this.message.timeSend) {
+        if (!this.message.id
+            || !this.message.platform
+            || !this.message.type
+            || !this.message.userId
+            || !this.message.chatId
+            || this.message.content === undefined
+            || !this.message.timeSend
+        ) {
+
             throw new Error('Missing required message fields');
         }
         return this.message as IMessage;

@@ -11,6 +11,7 @@ import {
 import {IRabbitMQConfig} from "@/modules/messageQueue/interfaces/IRabbitMQConfig";
 import * as process from "node:process";
 import {IMessageBufferConfig} from "@/modules/message/interfaces/IMessageBufferConfig";
+import {IWhatsAppAdapterConfig} from "@/modules/adapters/whatsapp/interfaces/IWhatsAppAdapterConfig";
 
 export class EnvConfigManager {
 
@@ -42,6 +43,14 @@ export class EnvConfigManager {
         return {
             messageBufferEnabled: process.env.MESSAGE_BUFFER_ENABLED === 'true',
             messageBufferTimeout: parseInt(process.env.MESSAGE_BUFFER_TIMEOUT || '0') || DEFAULT_MESSAGE_QUEUE_BUFFER_TIMEOUT
+        }
+    }
+
+    getWhatsAppAdapterConfig(): IWhatsAppAdapterConfig {
+        return {
+            sessionPath: './whatsapp-session',
+            qrCodeInTerminal: true,
+            allowedNumbers: [],
         }
     }
 
