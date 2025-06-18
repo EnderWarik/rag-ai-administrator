@@ -2,6 +2,10 @@ import amqp, {Channel, ChannelModel} from 'amqplib';
 import {Logger} from '@/modules/logger/Logger';
 import {LoggerFactory} from '@/modules/logger/LoggerFactory';
 import {RabbitMQConsumer} from './RabbitMQConsumer';
+import {MessageHandler} from "@/modules/message/MessageHandler";
+import {ILoadBalancerConfig} from "@/modules/queue/interfaces/ILoadBalancerConfig";
+import {ILoadBalancerMetrics} from "@/modules/queue/interfaces/ILoadBalancerMetrics";
+import {IConsumerMetrics} from "@/modules/queue/interfaces/IConsumerMetrics";
 
 export class RabbitMQLoadBalancer {
     private connection: ChannelModel | null = null;

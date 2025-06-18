@@ -3,7 +3,9 @@ import {LoggerFactory} from "@/modules/logger/LoggerFactory";
 import {Logger} from "@/modules/logger/Logger";
 import {
     DEFAULT_AI_PATH,
+    DEFAULT_EMBEDDING_MODEL,
     DEFAULT_MESSAGE_QUEUE_BUFFER_TIMEOUT,
+    DEFAULT_QDRANT_COLLECTION_NAME,
     DEFAULT_RABBIT_MQ_DLQ,
     DEFAULT_RABBIT_MQ_RETRY_ATTEMPTS,
     DEFAULT_RABBIT_MQ_RETRY_DELAY
@@ -13,6 +15,7 @@ import * as process from "node:process";
 import {IMessageBufferConfig} from "@/modules/message/interfaces/IMessageBufferConfig";
 import {IWhatsAppAdapterConfig} from "@/modules/adapters/whatsapp/interfaces/IWhatsAppAdapterConfig";
 import {ILoadBalancerConfig} from "@/modules/queue/interfaces/ILoadBalancerConfig";
+import {IQdrantConfig} from "@/modules/memory/interfaces/IQdrantConfig";
 
 export class EnvConfigManager {
 
@@ -20,6 +23,11 @@ export class EnvConfigManager {
 
     constructor() {
         this.logger = LoggerFactory.create(this.constructor.name);
+    }
+
+    getOpenAiToken(): string {
+        this.validateEnvKeys(["OPENAI_API_KEY"])
+        return process.env.OPENAI_API_KEY!
     }
 
     getTelegramAdminConfig(): ITelegramAdminConfig {
@@ -56,7 +64,7 @@ export class EnvConfigManager {
             minInstances: parseInt(process.env.MIN_INSTANCES || '1'),
             maxInstances: parseInt(process.env.MAX_INSTANCES || '10'),
             checkInterval: parseInt(process.env.CHECK_INTERVAL || '60000'), // 1 минута
-            queueName: process.env.QUEUE_NAME || 'messages',
+            queueName: process.env.RABBITMQ_QUEUE_MESSAGES || 'messages',
             scaleUpDelay: parseInt(process.env.SCALE_UP_DELAY || '5000'), // 5 секунд
             scaleDownDelay: parseInt(process.env.SCALE_DOWN_DELAY || '30000'), // 30 секунд
             enableMetrics: process.env.ENABLE_METRICS === 'true' || true,
@@ -97,6 +105,22 @@ export class EnvConfigManager {
             retryDelay: parseFloat(process.env.RABBITMQ_RETRY_DELAY || "0") || DEFAULT_RABBIT_MQ_RETRY_DELAY,
         }
     }
+
+    getQdrantConfig(): IQdrantConfig {
+        this.validateEnvKeys([
+            "OPENAI_API_KEY",
+            "QDRANT_URL",
+            "QDRANT_API_KEY",
+        ])
+        return {
+            openaiApiKey: process.env.OPENAI_API_KEY!,
+            qdrantUrl: process.env.QDRANT_URL!,
+            qdrantApiKey: process.env.QDRANT_API_KEY!,
+            embeddingModel: process.env.QDRANT_EMBEDDING_MODEL || DEFAULT_EMBEDDING_MODEL,
+            collectionName: process.env.QDRANT_COLLECTION_NAME || DEFAULT_QDRANT_COLLECTION_NAME
+        }
+    }
+
 
     getAiConfigPath(): string {
         return process.env.AI_CONFIG_PATH || DEFAULT_AI_PATH

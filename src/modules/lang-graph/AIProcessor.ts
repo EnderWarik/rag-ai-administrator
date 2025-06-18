@@ -7,10 +7,6 @@ import {AIMessage, HumanMessage} from "@langchain/core/messages";
 import {RunnableConfig} from "@langchain/core/runnables";
 import {IMessage} from "@/modules/message/interfaces/IMessage";
 
-/**
- * AIProcessor - отвечает только за обработку сообщений через AI (LangGraph)
- * Не содержит логики работы с пользователями, админкой или адаптерами
- */
 export class AIProcessor {
     private graphPromise: Promise<CompiledStateGraph<any, any, any, any, any, any>>;
     private logger: Logger;
@@ -20,10 +16,7 @@ export class AIProcessor {
         this.graphPromise = graphPromise;
     }
 
-    /**
-     * Обрабатывает сообщение через AI и возвращает ответ
-     */
-    async processMessage(message: IMessage, userId: string): Promise<string> {
+    async processMessage(message: IMessage, userId: number): Promise<string> {
         if (!this.graphPromise) {
             throw new Error('AI сервис не инициализирован');
         }
@@ -82,12 +75,9 @@ export class AIProcessor {
         }
     }
 
-    /**
-     * Создает traceable wrapper для мониторинга в LangSmith
-     */
     createTraceableProcessor(message: IMessage) {
         return traceable(
-            async (message: IMessage, userId: string) => {
+            async (message: IMessage, userId: number) => {
                 return await this.processMessage(message, userId);
             },
             {
@@ -117,9 +107,6 @@ export class AIProcessor {
         );
     }
 
-    /**
-     * Проверяет готовность AI сервиса
-     */
     async isReady(): Promise<boolean> {
         try {
             const app = await this.graphPromise;
@@ -130,9 +117,6 @@ export class AIProcessor {
         }
     }
 
-    /**
-     * Получает информацию о состоянии AI процессора
-     */
     getStatus(): { isReady: boolean; hasGraph: boolean } {
         return {
             isReady: !!this.graphPromise,

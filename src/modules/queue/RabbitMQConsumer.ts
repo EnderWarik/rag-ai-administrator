@@ -1,6 +1,8 @@
 import {Channel, ConsumeMessage} from 'amqplib';
 import {Logger} from '@/modules/logger/Logger';
 import {LoggerFactory} from '@/modules/logger/LoggerFactory';
+import {MessageHandler} from "@/modules/message/MessageHandler";
+import {IMessage} from "@/modules/message/interfaces/IMessage";
 
 export class RabbitMQConsumer {
     private channel: Channel;
@@ -17,6 +19,7 @@ export class RabbitMQConsumer {
         queueName: string,
         consumerId?: string
     ) {
+        //todo: вынести все в абстракции
         this.channel = channel;
         this.messageHandler = messageHandler;
         this.queueName = queueName;
@@ -31,14 +34,13 @@ export class RabbitMQConsumer {
         }
 
         try {
-            // Устанавливаем prefetch для справедливого распределения нагрузки
             await this.channel.prefetch(1);
 
             const consumeResult = await this.channel.consume(
                 this.queueName,
                 this.handleMessage.bind(this),
                 {
-                    noAck: false, // Требуем подтверждения обработки
+                    noAck: false,
                     consumerTag: this.consumerId
                 }
             );
@@ -101,7 +103,6 @@ export class RabbitMQConsumer {
                 await this.processSingleMessage(content);
             }
 
-            // Подтверждаем успешную обработку
             this.channel.ack(msg);
 
             const processingTime = Date.now() - startTime;
@@ -131,7 +132,8 @@ export class RabbitMQConsumer {
                 content: messageData.content,
                 platform: messageData.platform,
                 type: messageData.type,
-                timestamp: messageData.timestamp
+                timeSend: messageData.timestamp,
+                metadata: messageData.metadata
             };
 
             await this.messageHandler.handleMessage(message);
@@ -153,7 +155,8 @@ export class RabbitMQConsumer {
                     content: messageData.content,
                     platform: messageData.platform,
                     type: messageData.type,
-                    timestamp: messageData.timestamp
+                    timeSend: messageData.timestamp,
+                    metadata: messageData.metadata
                 };
 
                 await this.messageHandler.handleMessage(message);

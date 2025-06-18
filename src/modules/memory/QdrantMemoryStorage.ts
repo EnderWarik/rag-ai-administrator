@@ -5,6 +5,7 @@ import {OpenAIEmbeddings} from '@langchain/openai';
 import {QdrantService} from './QdrantService';
 import {randomUUID} from 'crypto';
 import {LoggerFactory} from "@/modules/logger/LoggerFactory";
+import {IQdrantConfig} from "@/modules/memory/interfaces/IQdrantConfig";
 
 export class QdrantMemoryStorage implements IMemoryStorage {
     private logger: Logger;
@@ -12,19 +13,13 @@ export class QdrantMemoryStorage implements IMemoryStorage {
     private qdrantService: QdrantService;
     private collectionName: string = 'memories';
 
-    constructor(
-        openaiApiKey: string,
-        qdrantUrl: string,
-        qdrantApiKey?: string,
-        embeddingModel: string = 'text-embedding-3-small',
-        collectionName: string = 'memories'
-    ) {
+    constructor(config: IQdrantConfig) {
         this.logger = LoggerFactory.create(this.constructor.name);
-        this.collectionName = collectionName;
-        this.qdrantService = new QdrantService(qdrantUrl, qdrantApiKey);
+        this.collectionName = config.collectionName;
+        this.qdrantService = new QdrantService(config.qdrantUrl, config.qdrantApiKey);
         this.embeddings = new OpenAIEmbeddings({
-            openAIApiKey: openaiApiKey,
-            model: embeddingModel,
+            openAIApiKey: config.openaiApiKey,
+            model: config.embeddingModel,
         });
         this.initialize()
     }

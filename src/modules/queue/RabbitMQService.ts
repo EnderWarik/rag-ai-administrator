@@ -3,7 +3,7 @@ import {IRabbitMQConfig} from "@/modules/queue/interfaces/IRabbitMQConfig";
 import {LoggerFactory} from "@/modules/logger/LoggerFactory";
 import {Logger} from "@/modules/logger/Logger";
 import {IMessageQueue} from "@/modules/message/interfaces/IMessageQueue";
-import {IMessage} from "@/modules/adapters/interfaces/IMessage";
+import {IMessage} from "@/modules/message/interfaces/IMessage";
 
 export class RabbitMQService implements IMessageQueue {
     private connection: ChannelModel | null = null;

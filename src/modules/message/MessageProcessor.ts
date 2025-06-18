@@ -1,7 +1,7 @@
-import {IMessage, MessageTypeEnum} from "@/modules/adapters/interfaces/IMessage";
 import {IMessageProcessor} from "@/modules/message/interfaces/IMessageProcessor";
 import {IMessageQueue} from "@/modules/message/interfaces/IMessageQueue";
 import {IMessageConverter} from "@/modules/message/interfaces/IMessageConverter";
+import {IMessage, MessageTypeEnum} from "@/modules/message/interfaces/IMessage";
 
 export class MessageProcessor implements IMessageProcessor {
     constructor(private messageQueue: IMessageQueue, private messageConverter: IMessageConverter) {

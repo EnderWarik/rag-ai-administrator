@@ -1,7 +1,6 @@
 import {Annotation, CompiledStateGraph, END, START, StateGraph} from "@langchain/langgraph";
 import {AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage} from "@langchain/core/messages";
 import {Logger} from "@/modules/logger/Logger";
-import {IAIConfig} from "@/modules/config/interfaces/IAIConfig";
 import {BaseChatModel} from "@langchain/core/dist/language_models/chat_models";
 import ToolsManager from "@/modules/lang-graph/ToolsManager";
 import PromptGenerator from "@/modules/lang-graph/PromptGenerator";
@@ -66,14 +65,12 @@ export class GraphController {
 
     constructor({
                     aiModel,
-                    config,
                     toolsManager,
                     promptGenerator,
                     memoryManager,
                     memoryConfig
                 }: {
         aiModel: BaseChatModel,
-        config: IAIConfig,
         toolsManager: ToolsManager,
         promptGenerator: PromptGenerator,
         memoryManager: MemoryManager,

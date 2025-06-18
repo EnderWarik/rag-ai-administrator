@@ -1,5 +1,5 @@
-import {IMessage, MessageTypeEnum} from "@/modules/adapters/interfaces/IMessage";
 import {IMessageConverter} from "@/modules/message/interfaces/IMessageConverter";
+import {IMessage, MessageTypeEnum} from "@/modules/message/interfaces/IMessage";
 
 export class MessageConverter implements IMessageConverter {
     async convert(message: IMessage): Promise<string> {

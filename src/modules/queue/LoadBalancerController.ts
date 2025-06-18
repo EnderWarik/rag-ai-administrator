@@ -1,3 +1,5 @@
+import {RabbitMQLoadBalancer} from "@/modules/queue/RabbitMQLoadBalancer";
+
 export class LoadBalancerController {
     constructor(private loadBalancer: RabbitMQLoadBalancer) {
     }

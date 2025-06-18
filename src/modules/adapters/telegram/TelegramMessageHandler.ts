@@ -11,9 +11,9 @@ import {VideoNoteMessageHandler} from "@/modules/adapters/telegram/handlers/Vide
 import {StickerMessageHandler} from "@/modules/adapters/telegram/handlers/StickerMessageHandler";
 import {LocationMessageHandler} from "@/modules/adapters/telegram/handlers/LocationMessageHandler";
 import {ContactMessageHandler} from "@/modules/adapters/telegram/handlers/ContactMessageHandler";
-import {PlatformEnum} from "@/modules/adapters/interfaces/IMessage";
 import {MessageBuilder} from "@/modules/message/MessageBuilder";
 import {IMessageBuffer} from "@/modules/message/interfaces/IMessageBuffer";
+import {PlatformEnum} from "@/modules/message/interfaces/IMessage";
 
 export class TelegramMessageHandler {
     private handlers: AMessageHandler[] = [];

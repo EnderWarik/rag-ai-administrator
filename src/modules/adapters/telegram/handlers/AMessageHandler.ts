@@ -1,9 +1,9 @@
 import {Context} from "telegraf";
 import {v4 as uuidv4} from "uuid";
-import {IMessage, MessageTypeEnum, PlatformEnum} from "@/modules/adapters/interfaces/IMessage";
 import {MessageBuilder} from "@/modules/message/MessageBuilder";
 import {TelegramMetadataFactory} from "@/modules/adapters/telegram/TelegramMetadataFactory";
 import {TelegramMessageEnum} from "@/modules/adapters/telegram/enums/TelegramMessageEnum";
+import {IMessage, MessageTypeEnum, PlatformEnum} from "@/modules/message/interfaces/IMessage";
 
 export abstract class AMessageHandler {
     protected messageBuilder: MessageBuilder;
