@@ -8,7 +8,7 @@ export interface IInputMessageAdapter {
 
     stop(): Promise<void>;
 
-    sendMessage(chatId: number, content: string, options?: any): Promise<void>;
+    sendMessage(userId: number, content: string, options?: any): Promise<void>;
 
     onQRCode?(handler: (qr: string) => void): void;
 }

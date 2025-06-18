@@ -51,6 +51,12 @@ export class MessageBuilder {
         return this;
     }
 
+    setTimestamp(timestamp: number): MessageBuilder {
+        this.message.timeSend = new Date(timestamp * 1000);
+        return this;
+    }
+
+
     build(): IMessage {
         if (!this.message.id || !this.message.platform || !this.message.type ||
             !this.message.userId || !this.message.chatId ||

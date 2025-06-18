@@ -1,8 +1,7 @@
 import {Client, LocalAuth, Message} from 'whatsapp-web.js';
 import {IInputMessageAdapter} from "@/modules/adapters/interfaces/IInputMessageAdapter";
-import {IMessage, MessageEnum, PlatformEnum} from "@/modules/adapters/interfaces/IMessage";
+import {PlatformEnum} from "@/modules/adapters/interfaces/IMessage";
 import {Logger} from "@/modules/logger/Logger";
-import {v4 as uuidv4} from 'uuid';
 // @ts-ignore
 import * as qrcode from 'qrcode-terminal';
 import * as fs from 'fs';
@@ -10,8 +9,8 @@ import * as path from 'path';
 import {IWhatsAppAdapterConfig} from "@/modules/adapters/whatsapp/interfaces/IWhatsAppAdapterConfig";
 import {LoggerFactory} from "@/modules/logger/LoggerFactory";
 import {DomainEvents} from "@/modules/events/DomainEvents";
-import {AIMessage} from "@langchain/core/messages";
 import {MemoryManager} from "@/modules/memory/MemoryManager";
+import {WhatsAppMessageHandler} from "@/modules/adapters/whatsapp/WhatsAppMessageHandler";
 
 
 export class WhatsAppAdapter implements IInputMessageAdapter {
@@ -19,14 +18,14 @@ export class WhatsAppAdapter implements IInputMessageAdapter {
     public logger: Logger;
     private client: Client;
     private config: IWhatsAppAdapterConfig;
-    private messageHandler?: (message: IMessage) => Promise<void>;
     private isRunning = false;
     private isReady = false;
     private reconnectAttempts = 0;
 
     private memoryManager: MemoryManager;
+    private whatsappMessageHandler: WhatsAppMessageHandler;
 
-    constructor(config: IWhatsAppAdapterConfig, memoryManager: MemoryManager) {
+    constructor(config: IWhatsAppAdapterConfig, whatsappMessageHandler: WhatsAppMessageHandler, memoryManager: MemoryManager) {
         this.logger = LoggerFactory.create(this.constructor.name);
         this.config = {
             sessionPath: './whatsapp-session',
@@ -36,20 +35,21 @@ export class WhatsAppAdapter implements IInputMessageAdapter {
             ...config
         };
 
-        this.memoryManager = memoryManager
+        this.whatsappMessageHandler = whatsappMessageHandler
+        // this.memoryManager = memoryManager
         this.initializeClient();
 
-
-        DomainEvents.subscribe("OperatorReply", async ({user, text}) => {
-            if (user.platform !== PlatformEnum.WHATSAPP) return
-            //todo: выпилить это
-            await this.memoryManager.saveMessage(
-                user?.id,
-                user?.platform,
-                new AIMessage(text)
-            );
-            await this.sendMessage(user.whatsAppId, `${text}`);
-        });
+        //
+        // DomainEvents.subscribe("OperatorReply", async ({user, text}) => {
+        //     if (user.platform !== PlatformEnum.WHATSAPP) return
+        //     //todo: выпилить это
+        //     await this.memoryManager.saveMessage(
+        //         user?.id,
+        //         user?.platform,
+        //         new AIMessage(text)
+        //     );
+        //     await this.sendMessage(user.whatsAppId, `${text}`);
+        // });
     }
 
 
@@ -81,14 +81,14 @@ export class WhatsAppAdapter implements IInputMessageAdapter {
         }
     }
 
-    async sendMessage(userId: string, content: string, options?: any): Promise<void> {
+    async sendMessage(userId: number, content: string, options?: any): Promise<void> {
         if (!this.isRunning || !this.isReady) {
             this.logger.warn("[sendMessage] Невозможно отправить сообщение, адаптер не готов");
             return;
         }
 
         try {
-            const chatId = this.formatPhoneNumber(userId);
+            const chatId = this.formatPhoneNumber(userId.toString());
             const maxLength = 4000;
 
             if (content.length > maxLength) {
@@ -113,31 +113,8 @@ export class WhatsAppAdapter implements IInputMessageAdapter {
         }
     }
 
-    onMessage(handler: (message: IMessage) => Promise<void>): void {
-        this.messageHandler = handler;
-    }
-
-
     public isClientReady(): boolean {
         return this.isReady;
-    }
-
-    public async getClientInfo(): Promise<any> {
-        if (!this.isReady) {
-            return null;
-        }
-
-        try {
-            const info = this.client.info;
-            return {
-                wid: info?.wid,
-                pushname: info?.pushname,
-                platform: info?.platform
-            };
-        } catch (error) {
-            this.logger.error('Ошибка получения информации о клиенте:', error as Error);
-            return null;
-        }
     }
 
     private async startWithRetry(): Promise<void> {
@@ -147,7 +124,7 @@ export class WhatsAppAdapter implements IInputMessageAdapter {
             try {
                 this.logger.info(`Попытка запуска WhatsApp клиента... (${this.reconnectAttempts + 1}/${this.config.retryAttempts})`);
 
-                await this.checkInternetConnection();
+                // await this.checkInternetConnection();
                 await this.client.initialize();
 
                 this.isRunning = true;
@@ -253,7 +230,7 @@ export class WhatsAppAdapter implements IInputMessageAdapter {
         });
 
         this.client.on('message', async (message: Message) => {
-            await this.handleIncomingMessage(message);
+            await this.whatsappMessageHandler.processMessage(message);
         });
 
         this.client.on('disconnected', async (reason: string) => {
@@ -281,88 +258,6 @@ export class WhatsAppAdapter implements IInputMessageAdapter {
         this.client.on('loading_screen', (percent: number, message: string) => {
             this.logger.debug(`Загрузка WhatsApp: ${percent}% - ${message}`);
         });
-    }
-
-    private async handleIncomingMessage(message: Message): Promise<void> {
-        try {
-            if (message.fromMe) {
-                return;
-            }
-
-            const chat = await message.getChat();
-            if (chat.isGroup) {
-                this.logger.debug('Игнорируем сообщение из группы');
-                return;
-            }
-
-            const contact = await message.getContact();
-            const phoneNumber = contact.number;
-
-            this.logger.debug('Получено сообщение от:', {
-                from: phoneNumber,
-                name: contact.name || contact.pushname || 'Неизвестно',
-                message: message.body,
-                type: message.type
-            });
-
-            let messageType: MessageEnum = MessageEnum.TEXT;
-            let messageText = message.body || '';
-
-            if (message.type === 'image' || message.type === 'document') {
-                if (message.hasMedia) {
-                    try {
-                        const media = await message.downloadMedia();
-                        if (media) {
-                            messageText += `\n[Медиа файл: ${media.mimetype}, размер: ${media.data.length} байт]`;
-                        }
-                    } catch (mediaError) {
-                        this.logger.error('Ошибка загрузки медиа:', mediaError as Error);
-                        messageText += '\n[Ошибка загрузки медиа файла]';
-                    }
-                }
-            } else if (message.type !== 'chat') {
-                await message.reply('🤖 Я пока умею обрабатывать только текстовые сообщения, изображения и документы.');
-                return;
-            }
-
-            const unifiedMessage: IMessage = {
-                id: uuidv4(),
-                platform: this.platform,
-                type: messageType,
-                userId: phoneNumber,
-                chatId: chat.id._serialized || phoneNumber,
-                content: messageText,
-                timeSend: new Date(message.timestamp * 1000),
-                metadata: {
-                    userName: contact.name || contact.pushname || undefined,
-                    fullName: contact.name || contact.pushname || undefined,
-                    isGroup: chat.isGroup,
-                    originalMessageType: message.type,
-                    hasMedia: message.hasMedia
-                }
-            };
-
-            await chat.sendStateTyping();
-
-            if (this.messageHandler) {
-                try {
-                    await this.messageHandler(unifiedMessage);
-                } catch (error) {
-                    this.logger.error("Ошибка обработки сообщения в MessageManager:", error as Error);
-
-                    await message.reply('🤖 Извините, произошла ошибка при обработке вашего сообщения. Попробуйте еще раз.');
-                }
-            }
-
-        } catch (error) {
-            this.logger.error('Ошибка обработки входящего сообщения:', error as Error);
-
-            try {
-                await message.reply('🤖 Извините, произошла ошибка при обработке вашего сообщения. Попробуйте еще раз.');
-            } catch (replyError) {
-                this.logger.error('Ошибка отправки сообщения об ошибке:', replyError as Error);
-            }
-        }
     }
 
     private splitMessage(text: string, maxLength: number): string[] {

@@ -47,6 +47,9 @@ export abstract class AMessageHandler {
     ): MessageEnum {
         switch (tgType) {
             case TelegramMessageEnum.TEXT:
+            case TelegramMessageEnum.LOCATION:
+            case TelegramMessageEnum.CONTACT:
+
                 return MessageEnum.TEXT;
 
             case TelegramMessageEnum.PHOTO:
@@ -63,6 +66,9 @@ export abstract class AMessageHandler {
 
             case TelegramMessageEnum.DOCUMENT:
                 return MessageEnum.DOCUMENT;
+
+            case TelegramMessageEnum.SYSTEM:
+                return MessageEnum.SYSTEM;
 
             default:
                 return MessageEnum.UNKNOWN;

@@ -62,17 +62,17 @@ export class TelegramAdapter implements IInputMessageAdapter {
         this.logger.info("[stop] TelegramAdapter успешно остановлен");
     }
 
-    async sendMessage(chatId: number, content: string, options?: any): Promise<void> {
+    async sendMessage(userId: number, content: string, options?: any): Promise<void> {
         if (!this.isRunning) {
             this.logger.warn("[sendMessage] Невозможно отправить сообщение, адаптер не запущен");
             return;
         }
 
         try {
-            await this.bot.telegram.sendMessage(chatId, content);
-            this.logger.debug(`[sendMessage] Сообщение отправлено в чат ${chatId}`);
+            await this.bot.telegram.sendMessage(userId, content);
+            this.logger.debug(`[sendMessage] Сообщение отправлено в чат ${userId}`);
         } catch (error) {
-            this.logger.error(`[sendMessage] Ошибка отправки сообщения в чат ${chatId}`, error as Error);
+            this.logger.error(`[sendMessage] Ошибка отправки сообщения в чат ${userId}`, error as Error);
         }
     }
 

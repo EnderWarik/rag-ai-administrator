@@ -28,9 +28,9 @@ export interface IAttachment {
     type: AttachmentTypeEnum;
     url?: string;
     localPath?: string;
-    fileId?: string; // для Telegram
+    fileId?: string;
     mimeType?: string;
-    fileName?: string;
+    fileName?: string | null;
     fileSize?: number;
     duration?: number;
     width?: number;

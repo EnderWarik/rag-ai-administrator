@@ -30,6 +30,7 @@ import {MessageBuilder} from "@/modules/message/MessageBuilder";
 import {MessageBuffer} from "@/modules/message/MessageBuffer";
 import {MessageProcessor} from "@/modules/message/MessageProcessor";
 import {MessageQueueService} from "@/modules/message/MessageQueueService";
+import {WhatsAppMessageHandler} from "@/modules/adapters/whatsapp/WhatsAppMessageHandler";
 
 dotenv.config();
 
@@ -164,9 +165,6 @@ async function main2() {
 
     const rabbitMq = new RabbitMQService(envConfigManager.getRabbitMQConfig())
     await rabbitMq.connect()
-
-    // const configManager = new AIConfigManager(envConfigManager.getAiConfigPath());
-    // const config = configManager.getConfig()
     const messageQueue = new MessageQueueService()
     const messageProcessor = new MessageProcessor(messageQueue)
     const messageBuffer = new MessageBuffer(envConfigManager.getMessageBufferConfig(), messageProcessor)
@@ -180,6 +178,9 @@ async function main2() {
     telegramAdapter.start()
     telegramMessageHandler.setBot(telegramAdapter.bot)
     telegramMessageHandler.setupHandlers()
+
+
+    const whatsappMessageHandler = new WhatsAppMessageHandler(messageBuilder)
 }
 
 main2().catch((error) => {
