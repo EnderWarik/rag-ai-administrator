@@ -1,5 +1,6 @@
 import {User} from "@/modules/db/entities/User";
 import {IMessage} from "@/modules/message/interfaces/IMessage";
+import {ILoadBalancerMetrics} from "@/modules/queue/interfaces/ILoadBalancerMetrics";
 
 type EventHandler<T> = (payload: T) => void;
 
@@ -11,7 +12,8 @@ interface EventMap {
         user: User,
         text: string
     }
-    ConnectOperator: number
+    ConnectOperator: number,
+    QueueMetric: ILoadBalancerMetrics
 }
 
 export class DomainEvents {

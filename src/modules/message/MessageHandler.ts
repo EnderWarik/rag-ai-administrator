@@ -115,11 +115,11 @@ export class MessageHandler {
                 new HumanMessage(message.content)
             );
 
-            await this.adminService.sendMessageToTopic(
-                user.adminTelegramTopicId,
-                message.content,
-                "ошибка отправки сообщения клиента при работе оператора"
-            );
+            // await this.adminService.sendMessageToTopic(
+            //     user.adminTelegramTopicId,
+            //     message.content,
+            //     "ошибка отправки сообщения клиента при работе оператора"
+            // );
 
             return true;
         }

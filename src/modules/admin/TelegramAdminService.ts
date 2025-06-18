@@ -10,6 +10,7 @@ import {UserService} from "@/modules/db/services/user/UserService";
 import {DomainEvents} from "@/modules/events/DomainEvents";
 import {IAdminService} from "@/modules/admin/IAdminService";
 import {IMessage} from "@/modules/message/interfaces/IMessage";
+import {ILoadBalancerMetrics} from "@/modules/queue/interfaces/ILoadBalancerMetrics";
 
 
 export interface IErrorLogData {
@@ -33,6 +34,8 @@ export class TelegramAdminService implements IAdminService {
         this.bot = new Telegraf(config.botToken);
         this.userService = userService
         this.setupBotHandlers();
+
+        this.start()
     }
 
     async start(): Promise<void> {
@@ -55,6 +58,38 @@ export class TelegramAdminService implements IAdminService {
         }
     }
 
+
+    async sendStatistics(stats: ILoadBalancerMetrics): Promise<void> {
+        try {
+            const text =
+                `📊 <b>Статистика очереди</b>\n\n` +
+                `👥 Всего consumers: ${stats.totalConsumers}\n` +
+                `✅ Активных: ${stats.activeConsumers}\n` +
+                `📥 Очередь: ${stats.queueSize} сообщений\n` +
+                `🕒 Аптайм: ${Math.floor(stats.uptime / 1000)} сек\n` +
+                `🔼 Последнее масштабирование: ${stats.lastScaleAction || '—'}\n` +
+                `⏱️ Время действия: ${stats.lastScaleTime?.toLocaleString('ru-RU') || '—'}\n`;
+
+            const options: any = {
+                parse_mode: 'HTML',
+                disable_notification: true,
+            };
+
+            if (this.config.telegramStatsTopicId) {
+                options.message_thread_id = this.config.telegramStatsTopicId;
+            }
+
+            await this.bot.telegram.sendMessage(
+                this.config.adminGroupChatId,
+                text,
+                options
+            );
+
+            this.logger.info('Статистика очереди отправлена в админ-группу');
+        } catch (error) {
+            this.logger.error('Ошибка отправки статистики очереди:', error as Error);
+        }
+    }
 
     async sendQRCode(qrCodeText: string, platform: string): Promise<void> {
         try {
@@ -311,8 +346,10 @@ export class TelegramAdminService implements IAdminService {
     private setupBotHandlers(): void {
         this.bot.on('callback_query', async (ctx) => {
             try {
+
                 // @ts-ignore
                 const data = ctx.callbackQuery.data;
+
                 if (!data) return;
 
                 const [action, mode, id] = data.split(":");
@@ -356,6 +393,7 @@ export class TelegramAdminService implements IAdminService {
             });
 
             if (!user) return;
+
 
             DomainEvents.publish("OperatorReply", {
                 user: user,

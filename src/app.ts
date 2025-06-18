@@ -34,6 +34,7 @@ import {IAdminService} from "@/modules/admin/IAdminService";
 import {PlatformEnum} from "@/modules/message/interfaces/IMessage";
 import {TelegramAdminService} from "@/modules/admin/TelegramAdminService";
 import {AdapterManager} from "@/modules/adapters/AdapterManager";
+import {AIMessage} from "@langchain/core/messages";
 
 dotenv.config();
 
@@ -147,8 +148,17 @@ async function main() {
     //todo: подумать как можно избаватьбся от event-driven
     DomainEvents.subscribe("OperatorReply", ({user, text}) => {
             adapterManager.sendMessage(user.platform, user.chatId, text)
+            memoryManager.saveMessage(
+                user.id.toString(),
+                user.platform,
+                new AIMessage(text)
+            );
         }
     );
+
+    DomainEvents.subscribe("QueueMetric", (data) => {
+        telegramAdmin.sendStatistics(data)
+    });
 
     const messageHandler = new MessageHandler(aiProcessor, telegramAdmin, userService, memoryManager, adapterManager)
 

@@ -44,6 +44,7 @@ export class EnvConfigManager {
             qrCodeTopicId: parseInt(process.env.TELEGRAM_QR_TOPIC_ID!),
             errorTopicId: parseInt(process.env.TELEGRAM_ERROR_TOPIC_ID!),
             operatorNotificationHelpUserTopicId: parseInt(process.env.TELEGRAM_OPERATOR_NOTIFICATION_HELP_USER_TOPIC_ID!),
+            telegramStatsTopicId: parseInt(process.env.TELEGRAM_STATS_TOPIC_ID || "0") || null
 
         };
     }
@@ -90,7 +91,6 @@ export class EnvConfigManager {
             "RABBITMQ_EXCHANGE",
             "RABBITMQ_QUEUE_MESSAGES",
             "RABBITMQ_QUEUE_BATCHES",
-            "TELEGRAM_OPERATOR_NOTIFICATION_HELP_USER_TOPIC_ID"
         ])
 
         return {

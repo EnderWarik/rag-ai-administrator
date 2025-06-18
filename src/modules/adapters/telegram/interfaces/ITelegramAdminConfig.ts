@@ -5,6 +5,7 @@ export interface ITelegramAdminConfig {
     operatorNotificationHelpUserTopicId?: number;
     adminUserIds?: string[];
     errorTopicId?: number;
+    telegramStatsTopicId?: number | null
     qrCodeSettings?: {
         width?: number;
         margin?: number;

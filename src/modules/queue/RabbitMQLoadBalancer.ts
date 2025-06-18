@@ -6,6 +6,7 @@ import {MessageHandler} from "@/modules/message/MessageHandler";
 import {ILoadBalancerConfig} from "@/modules/queue/interfaces/ILoadBalancerConfig";
 import {ILoadBalancerMetrics} from "@/modules/queue/interfaces/ILoadBalancerMetrics";
 import {IConsumerMetrics} from "@/modules/queue/interfaces/IConsumerMetrics";
+import {DomainEvents} from "@/modules/events/DomainEvents";
 
 export class RabbitMQLoadBalancer {
     private connection: ChannelModel | null = null;
@@ -233,6 +234,8 @@ export class RabbitMQLoadBalancer {
         this.checkInterval = setInterval(async () => {
             try {
                 await this.checkAndScale();
+                const data = this.getMetrics();
+                DomainEvents.publish("QueueMetric", data);
             } catch (error) {
                 this.logger.error('Ошибка при проверке масштабирования', error as Error);
             }
