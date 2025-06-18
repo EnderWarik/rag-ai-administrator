@@ -36,7 +36,7 @@ export interface IAdminService {
     /**
      * Отправляет в админ-группу приветственное сообщение о новом пользователе
      */
-    sendWelcomeMessage(user: User): Promise<void>;
+    sendWelcomeMessage(user: User): Promise<number>;
 
     /**
      * Логирует в админ-топике сообщение пользователя

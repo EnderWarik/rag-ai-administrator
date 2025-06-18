@@ -43,7 +43,8 @@ export class MessageHandler {
 
             const user = await this.getOrCreateUser(message);
 
-            await this.notifyAdminMessageReceived(user, message);
+            await this.adminService.logUserMessage(user, message);
+
             if (await this.handleOperatorMode(user, message)) {
                 return;
             }
@@ -51,6 +52,8 @@ export class MessageHandler {
             const aiResponse = await this.processWithAI(message, user.id);
 
             await this.sendResponseToUser(message, aiResponse);
+
+            await this.adminService.logAIResponse(user, aiResponse);
 
             return;
 
@@ -85,7 +88,10 @@ export class MessageHandler {
                 telegramTopicId: topicId,
             });
 
-            await this.adminService.sendWelcomeMessage(user);
+            const messageId = await this.adminService.sendWelcomeMessage(user);
+
+            await this.userService.updateUser(user.id, {telegramWelcomeMessageId: messageId});
+
 
             this.logger.debug("Настроен топик для пользователя", {
                 userId: user.id,
@@ -149,6 +155,7 @@ export class MessageHandler {
 
     private async sendResponseToUser(originalMessage: IMessage, response: string): Promise<void> {
         try {
+
             await this.adapterManager.sendMessage(
                 originalMessage.platform,
                 originalMessage.chatId,

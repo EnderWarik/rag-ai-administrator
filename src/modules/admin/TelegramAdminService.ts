@@ -1,13 +1,15 @@
 import {Telegraf} from 'telegraf';
 import {Logger} from "@/modules/logger/Logger";
-import {IMessage} from "@/modules/adapters/interfaces/IMessage";
+
 import * as QRCode from 'qrcode';
 import {ITelegramAdminConfig} from "@/modules/adapters/telegram/interfaces/ITelegramAdminConfig";
-import {IAdminService} from "@/modules/adapters/interfaces/IAdminService";
+
 import {User} from "@/modules/db/entities/User";
 import {LoggerFactory} from "@/modules/logger/LoggerFactory";
 import {UserService} from "@/modules/db/services/user/UserService";
 import {DomainEvents} from "@/modules/events/DomainEvents";
+import {IAdminService} from "@/modules/admin/IAdminService";
+import {IMessage} from "@/modules/message/interfaces/IMessage";
 
 
 export interface IErrorLogData {
@@ -23,12 +25,13 @@ export class TelegramAdminService implements IAdminService {
     private bot: Telegraf;
     private logger: Logger;
     private config: ITelegramAdminConfig;
+    private userService: UserService
 
-    constructor(config: ITelegramAdminConfig) {
+    constructor(config: ITelegramAdminConfig, userService: UserService) {
         this.config = config
         this.logger = LoggerFactory.create(this.constructor.name);
         this.bot = new Telegraf(config.botToken);
-
+        this.userService = userService
         this.setupBotHandlers();
     }
 
@@ -126,7 +129,7 @@ export class TelegramAdminService implements IAdminService {
         }
     }
 
-    async sendWelcomeMessage(user: User): Promise<void> {
+    async sendWelcomeMessage(user: User): Promise<number> {
         const message = this.createUserInfoView(user, true, false)
 
         const keyboard = {
@@ -143,9 +146,6 @@ export class TelegramAdminService implements IAdminService {
             }
         );
 
-        //todo: выпилить
-        const userService = new UserService()
-        await userService.updateUser(user.id, {telegramWelcomeMessageId: sent.message_id});
 
         // @ts-ignore
         await this.bot.telegram.pinChatMessage(
@@ -156,6 +156,8 @@ export class TelegramAdminService implements IAdminService {
                 disable_notification: true,
             }
         );
+
+        return sent.message_id
     }
 
     async logUserMessage(user: User, message: IMessage): Promise<void> {
@@ -317,17 +319,15 @@ export class TelegramAdminService implements IAdminService {
 
                 const isOperatorHandle = mode === "operator"
 
-                //todo: выпилить юзер сервайс
-                const userService = new UserService();
-                await userService.updateUser(id, {isOperatorHandle: isOperatorHandle});
+                await this.userService.updateUser(id, {isOperatorHandle: isOperatorHandle});
 
-                const user = await userService.findUser({id: id});
+                const user = await this.userService.findUser({id: id});
                 const msgId = user?.telegramWelcomeMessageId!;
 
                 const keyboard = this.buildModeKeyboard(isOperatorHandle, user);
                 await this.bot.telegram.editMessageReplyMarkup(
                     this.config.adminGroupChatId,
-                    user.telegramWelcomeMessageId!,
+                    msgId,
                     undefined,
                     {inline_keyboard: keyboard}
                 );
@@ -351,9 +351,7 @@ export class TelegramAdminService implements IAdminService {
 
             if (!threadId || msg.from.is_bot) return;
 
-            //todo: выпилить userService
-            const userService = new UserService();
-            const user = await userService.findUser({
+            const user = await this.userService.findUser({
                 telegramTopicId: threadId,
             });
 

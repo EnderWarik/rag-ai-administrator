@@ -43,7 +43,7 @@ function regHandlers(adminService: IAdminService) {
     );
 }
 
-async function main2() {
+async function main() {
     //todo: проверить необходимость всех энвов и конфига
     //todo: вынести все взаимодействия с энвам в конфиг
 
@@ -58,8 +58,10 @@ async function main2() {
 
     const envConfigManager = new EnvConfigManager()
 
+    const userService = new UserService();
+
     //todo: сделать управление админ сервсом в другом месте
-    const telegramAdmin = new TelegramAdminService(envConfigManager.getTelegramAdminConfig());
+    const telegramAdmin = new TelegramAdminService(envConfigManager.getTelegramAdminConfig(), userService);
 
     LoggerFactory.setAdminService(telegramAdmin)
 
@@ -81,7 +83,11 @@ async function main2() {
     telegramMessageHandler.setBot(telegramAdapter.bot)
     telegramMessageHandler.setupHandlers()
 
-    regHandlers(telegramAdmin)
+
+    //todo: подумать как можно избаватьбся от event-driven
+    DomainEvents.subscribe("QRCodeGenerated", qr =>
+        telegramAdmin.sendQRCode(qr, PlatformEnum.WHATSAPP)
+    );
 
     // const messageBuffer2 = new MessageBuffer(envConfigManager.getMessageBufferConfig(), messageProcessor)
     // const whatsappMessageHandler = new WhatsAppMessageHandler(messageBuilder, messageBuffer2)
@@ -132,12 +138,17 @@ async function main2() {
         memoryConfig: aiConfig.memory
     });
 
-    const userService = new UserService();
 
     const aiProcessor = new AIProcessor(controller.getGraphPromise())
 
     const adapterManager = new AdapterManager()
     adapterManager.registerAdapter(PlatformEnum.TELEGRAM, telegramAdapter)
+
+    //todo: подумать как можно избаватьбся от event-driven
+    DomainEvents.subscribe("OperatorReply", ({user, text}) => {
+            adapterManager.sendMessage(user.platform, user.telegramChatId)
+        }
+    );
 
     const messageHandler = new MessageHandler(aiProcessor, telegramAdmin, userService, memoryManager, adapterManager)
 
@@ -154,7 +165,7 @@ async function main2() {
     appLogger.debug("Приложение успешно инициализировано");
 }
 
-main2().catch((error) => {
+main().catch((error) => {
     const appLogger = LoggerFactory.create("app")
     appLogger.error("Глобальная ошибка, завершение программа", error);
     process.exit(1);
