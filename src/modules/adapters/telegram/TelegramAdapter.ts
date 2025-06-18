@@ -1,39 +1,29 @@
 import {Telegraf} from 'telegraf';
 import {IInputMessageAdapter} from "@/modules/adapters/interfaces/IInputMessageAdapter";
-import {IMessage, MessageEnum, PlatformEnum} from "@/modules/adapters/interfaces/IMessage";
 import {Logger} from "@/modules/logger/Logger";
-import {v4 as uuidv4} from 'uuid';
 import {LoggerFactory} from "@/modules/logger/LoggerFactory";
-import {DomainEvents} from "@/modules/events/DomainEvents";
-import {AIMessage} from "@langchain/core/messages";
-import {MemoryManager} from "@/modules/memory/MemoryManager";
 
 export class TelegramAdapter implements IInputMessageAdapter {
     public readonly platform = 'telegram';
     public logger: Logger;
-
-    private bot: Telegraf;
-    private messageHandler?: (message: IMessage) => Promise<void>;
+    bot: Telegraf;
     private isRunning = false;
-    private launchPromise?: Promise<void>;
-    private memoryManager: MemoryManager;
 
-    constructor(token: string, memoryManager: MemoryManager) {
+    constructor(token: string) {
         this.logger = LoggerFactory.create(this.constructor.name);
-        this.memoryManager = memoryManager
         this.bot = new Telegraf(token);
         this.setupHandlers();
 
-        DomainEvents.subscribe("OperatorReply", async ({user, text}) => {
-            if (user.platform !== PlatformEnum.TELEGRAM) return
-            //todo: выпилить это
-            await this.memoryManager.saveMessage(
-                user?.id,
-                user?.platform,
-                new AIMessage(text)
-            );
-            await this.sendMessage(user.telegramChatId, `${text}`);
-        });
+        // DomainEvents.subscribe("OperatorReply", async ({user, text}) => {
+        //     if (user.platform !== PlatformEnum.TELEGRAM) return
+        //     //todo: выпилить это
+        //     await this.memoryManager.saveMessage(
+        //         user?.id,
+        //         user?.platform,
+        //         new AIMessage(text)
+        //     );
+        //     await this.sendMessage(user.telegramChatId, `${text}`);
+        // });
     }
 
     async start(): Promise<void> {
@@ -43,17 +33,14 @@ export class TelegramAdapter implements IInputMessageAdapter {
         }
 
         try {
-            // Запускаем бота в фоне
-            this.launchPromise = this.bot.launch();
+            const promiseBot = this.bot.launch();
 
-            // Даем небольшую задержку для инициализации
             await new Promise(resolve => setTimeout(resolve, 100));
 
             this.isRunning = true;
             this.logger.info("[start] TelegramAdapter успешно запущен");
 
-            // Обрабатываем ошибки launch в фоне
-            this.launchPromise.catch((error) => {
+            promiseBot.catch((error) => {
                 this.logger.error("[launch] Ошибка в процессе polling", error as Error);
                 this.isRunning = false;
             });
@@ -89,37 +76,7 @@ export class TelegramAdapter implements IInputMessageAdapter {
         }
     }
 
-    onMessage(handler: (message: IMessage) => Promise<void>): void {
-        this.messageHandler = handler;
-    }
-
     private setupHandlers(): void {
-        this.bot.on('text', async (ctx) => {
-            const unifiedMessage: IMessage = {
-                id: uuidv4(),
-                platform: this.platform,
-                type: MessageEnum.TEXT,
-                userId: ctx.from.id.toString(),
-                chatId: ctx.chat.id.toString(),
-                content: ctx.message.text,
-                timeSend: new Date(),
-                metadata: {
-                    userName: ctx.from.username,
-                    fullName: (ctx.from.first_name + ctx.from.last_name) || 'Аноним',
-                    isGroup: ctx.chat.type !== 'private'
-                }
-            };
-
-            this.logger.debug(`[handleMessage] Получено сообщение от ${ctx.from.first_name}: ${ctx.message.text}`);
-
-            if (this.messageHandler) {
-                try {
-                    await this.messageHandler(unifiedMessage);
-                } catch (error) {
-                    this.logger.error("Ошибка обработки сообщения:", error as Error);
-                }
-            }
-        });
 
         this.bot.catch((error) => {
             this.logger.error("[bot.catch] Ошибка в боте", error as Error);

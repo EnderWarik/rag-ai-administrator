@@ -69,11 +69,7 @@ export enum MessageEnum {
     PHOTO = "photo",
     VIDEO = "video",
     AUDIO = "audio",
-    VOICE = "voice",
     DOCUMENT = "document",
-    STICKER = "sticker",
-    LOCATION = "location",
-    CONTACT = "contact",
     SYSTEM = "system",
     UNKNOWN = "unknown"
 }

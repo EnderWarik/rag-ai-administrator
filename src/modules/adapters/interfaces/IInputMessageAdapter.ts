@@ -1,4 +1,3 @@
-import {IMessage} from "./IMessage";
 import {Logger} from "@/modules/logger/Logger";
 
 export interface IInputMessageAdapter {
@@ -9,9 +8,7 @@ export interface IInputMessageAdapter {
 
     stop(): Promise<void>;
 
-    sendMessage(userId: string, content: string, options?: any): Promise<void>;
-
-    onMessage(handler: (message: IMessage) => Promise<void>): void;
+    sendMessage(chatId: number, content: string, options?: any): Promise<void>;
 
     onQRCode?(handler: (qr: string) => void): void;
 }

@@ -2,7 +2,6 @@ import * as dotenv from "dotenv";
 import {GraphController} from "@/modules/lang-graph/GraphController";
 import {IAIModel} from "@/modules/ai/interfaces/IAIModel";
 import {OpenAIModel} from "@/modules/ai/OpenAIModel";
-import {AIConfigManager} from "@/modules/config/AIConfigManager";
 import ToolsManager from "@/modules/lang-graph/ToolsManager";
 import MessageManager from "@/modules/lang-graph/MessageManager";
 import PromptGenerator from "@/modules/lang-graph/PromptGenerator";
@@ -26,6 +25,11 @@ import {IAdminService} from "@/modules/adapters/interfaces/IAdminService";
 import {connectOperator} from "@/examples/functions/connectOperator";
 import {EnvConfigManager} from "@/modules/config/EnvConfigManager";
 import {RabbitMQService} from "@/modules/messageQueue/RabbitMQService";
+import {TelegramMessageHandler} from "@/modules/adapters/telegram/TelegramMessageHandler";
+import {MessageBuilder} from "@/modules/message/MessageBuilder";
+import {MessageBuffer} from "@/modules/message/MessageBuffer";
+import {MessageProcessor} from "@/modules/message/MessageProcessor";
+import {MessageQueueService} from "@/modules/message/MessageQueueService";
 
 dotenv.config();
 
@@ -158,15 +162,24 @@ async function main2() {
 
     LoggerFactory.setAdminService(telegramAdmin)
 
-    //
-
     const rabbitMq = new RabbitMQService(envConfigManager.getRabbitMQConfig())
     await rabbitMq.connect()
 
-    const configManager = new AIConfigManager(envConfigManager.getAiConfigPath());
-    const config = configManager.getConfig()
+    // const configManager = new AIConfigManager(envConfigManager.getAiConfigPath());
+    // const config = configManager.getConfig()
+    const messageQueue = new MessageQueueService()
+    const messageProcessor = new MessageProcessor(messageQueue)
+    const messageBuffer = new MessageBuffer(envConfigManager.getMessageBufferConfig(), messageProcessor)
 
 
+    const messageBuilder = new MessageBuilder()
+    const telegramMessageHandler = new TelegramMessageHandler(messageBuffer, messageBuilder)
+
+    const telegramAdapter = new TelegramAdapter(envConfigManager.getTelegramBotToken())
+
+    telegramAdapter.start()
+    telegramMessageHandler.setBot(telegramAdapter.bot)
+    telegramMessageHandler.setupHandlers()
 }
 
 main2().catch((error) => {

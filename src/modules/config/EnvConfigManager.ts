@@ -3,12 +3,14 @@ import {LoggerFactory} from "@/modules/logger/LoggerFactory";
 import {Logger} from "@/modules/logger/Logger";
 import {
     DEFAULT_AI_PATH,
+    DEFAULT_MESSAGE_QUEUE_BUFFER_TIMEOUT,
     DEFAULT_RABBIT_MQ_DLQ,
     DEFAULT_RABBIT_MQ_RETRY_ATTEMPTS,
     DEFAULT_RABBIT_MQ_RETRY_DELAY
 } from "@/modules/config/constants";
 import {IRabbitMQConfig} from "@/modules/messageQueue/interfaces/IRabbitMQConfig";
 import * as process from "node:process";
+import {IMessageBufferConfig} from "@/modules/message/interfaces/IMessageBufferConfig";
 
 export class EnvConfigManager {
 
@@ -34,6 +36,18 @@ export class EnvConfigManager {
             operatorNotificationHelpUserTopicId: parseInt(process.env.TELEGRAM_OPERATOR_NOTIFICATION_HELP_USER_TOPIC_ID!),
 
         };
+    }
+
+    getMessageBufferConfig(): IMessageBufferConfig {
+        return {
+            messageBufferEnabled: process.env.MESSAGE_BUFFER_ENABLED === 'true',
+            messageBufferTimeout: parseInt(process.env.MESSAGE_BUFFER_TIMEOUT || '0') || DEFAULT_MESSAGE_QUEUE_BUFFER_TIMEOUT
+        }
+    }
+
+    getTelegramBotToken(): string {
+        this.validateEnvKeys(["TELEGRAM_BOT_TOKEN"])
+        return process.env.TELEGRAM_BOT_TOKEN!
     }
 
     getRabbitMQConfig(): IRabbitMQConfig {
