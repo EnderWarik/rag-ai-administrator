@@ -1,6 +1,6 @@
 import {Context} from "telegraf";
 import {v4 as uuidv4} from "uuid";
-import {IMessage, MessageEnum, PlatformEnum} from "@/modules/adapters/interfaces/IMessage";
+import {IMessage, MessageTypeEnum, PlatformEnum} from "@/modules/adapters/interfaces/IMessage";
 import {MessageBuilder} from "@/modules/message/MessageBuilder";
 import {TelegramMetadataFactory} from "@/modules/adapters/telegram/TelegramMetadataFactory";
 import {TelegramMessageEnum} from "@/modules/adapters/telegram/enums/TelegramMessageEnum";
@@ -44,34 +44,34 @@ export abstract class AMessageHandler {
 
     private mapTelegramToInternalType(
         tgType: TelegramMessageEnum
-    ): MessageEnum {
+    ): MessageTypeEnum {
         switch (tgType) {
             case TelegramMessageEnum.TEXT:
             case TelegramMessageEnum.LOCATION:
             case TelegramMessageEnum.CONTACT:
 
-                return MessageEnum.TEXT;
+                return MessageTypeEnum.TEXT;
 
             case TelegramMessageEnum.PHOTO:
             case TelegramMessageEnum.STICKER:
-                return MessageEnum.PHOTO;
+                return MessageTypeEnum.PHOTO;
 
             case TelegramMessageEnum.VIDEO:
             case TelegramMessageEnum.VIDEO_NOTE:
-                return MessageEnum.VIDEO;
+                return MessageTypeEnum.VIDEO;
 
             case TelegramMessageEnum.AUDIO:
             case TelegramMessageEnum.VOICE:
-                return MessageEnum.AUDIO;
+                return MessageTypeEnum.AUDIO;
 
             case TelegramMessageEnum.DOCUMENT:
-                return MessageEnum.DOCUMENT;
+                return MessageTypeEnum.DOCUMENT;
 
             case TelegramMessageEnum.SYSTEM:
-                return MessageEnum.SYSTEM;
+                return MessageTypeEnum.SYSTEM;
 
             default:
-                return MessageEnum.UNKNOWN;
+                return MessageTypeEnum.UNKNOWN;
         }
     }
 }

@@ -30,7 +30,7 @@ import {MessageBuilder} from "@/modules/message/MessageBuilder";
 import {MessageBuffer} from "@/modules/message/MessageBuffer";
 import {MessageProcessor} from "@/modules/message/MessageProcessor";
 import {MessageQueueService} from "@/modules/message/MessageQueueService";
-import {WhatsAppMessageHandler} from "@/modules/adapters/whatsapp/WhatsAppMessageHandler";
+import {MessageConverter} from "@/modules/message/MessageConverter";
 
 dotenv.config();
 
@@ -165,8 +165,10 @@ async function main2() {
 
     const rabbitMq = new RabbitMQService(envConfigManager.getRabbitMQConfig())
     await rabbitMq.connect()
-    const messageQueue = new MessageQueueService()
-    const messageProcessor = new MessageProcessor(messageQueue)
+
+    const messageQueue = new MessageQueueService(rabbitMq)
+    const messageConvertor = new MessageConverter()
+    const messageProcessor = new MessageProcessor(messageQueue, messageConvertor)
     const messageBuffer = new MessageBuffer(envConfigManager.getMessageBufferConfig(), messageProcessor)
 
 
@@ -180,11 +182,13 @@ async function main2() {
     telegramMessageHandler.setupHandlers()
 
 
-    const messageBuffer2 = new MessageBuffer(envConfigManager.getMessageBufferConfig(), messageProcessor)
-    const whatsappMessageHandler = new WhatsAppMessageHandler(messageBuilder, messageBuffer2)
-    const whatsappAdapter = new WhatsAppAdapter(envConfigManager.getWhatsAppAdapterConfig(), whatsappMessageHandler)
+    // const messageBuffer2 = new MessageBuffer(envConfigManager.getMessageBufferConfig(), messageProcessor)
+    // const whatsappMessageHandler = new WhatsAppMessageHandler(messageBuilder, messageBuffer2)
+    // const whatsappAdapter = new WhatsAppAdapter(envConfigManager.getWhatsAppAdapterConfig(), whatsappMessageHandler)
+    //
+    // whatsappAdapter.start()
 
-    whatsappAdapter.start()
+
 }
 
 main2().catch((error) => {

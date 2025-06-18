@@ -5,7 +5,7 @@ import {
     AttachmentTypeEnum,
     IAttachment,
     IMessage,
-    MessageEnum,
+    MessageTypeEnum,
     PlatformEnum
 } from "@/modules/adapters/interfaces/IMessage";
 import {WhatsAppMessageEnum} from "@/modules/adapters/whatsapp/enums/WhatsAppMessageEnum";
@@ -83,31 +83,31 @@ export abstract class AWhatsAppMessageHandler {
         }
     }
 
-    protected mapWhatsAppToInternalType(waType: WhatsAppMessageEnum): MessageEnum {
+    protected mapWhatsAppToInternalType(waType: WhatsAppMessageEnum): MessageTypeEnum {
         switch (waType) {
             case WhatsAppMessageEnum.TEXT:
             case WhatsAppMessageEnum.LOCATION:
             case WhatsAppMessageEnum.CONTACT:
-                return MessageEnum.TEXT;
+                return MessageTypeEnum.TEXT;
 
             case WhatsAppMessageEnum.PHOTO:
-                return MessageEnum.PHOTO;
+                return MessageTypeEnum.PHOTO;
 
             case WhatsAppMessageEnum.AUDIO:
             case WhatsAppMessageEnum.VOICE:
-                return MessageEnum.AUDIO;
+                return MessageTypeEnum.AUDIO;
 
             case WhatsAppMessageEnum.VIDEO:
-                return MessageEnum.VIDEO;
+                return MessageTypeEnum.VIDEO;
 
             case WhatsAppMessageEnum.DOCUMENT:
-                return MessageEnum.DOCUMENT;
+                return MessageTypeEnum.DOCUMENT;
 
             case WhatsAppMessageEnum.SYSTEM:
-                return MessageEnum.SYSTEM;
+                return MessageTypeEnum.SYSTEM;
 
             default:
-                return MessageEnum.UNKNOWN;
+                return MessageTypeEnum.UNKNOWN;
         }
     }
 }

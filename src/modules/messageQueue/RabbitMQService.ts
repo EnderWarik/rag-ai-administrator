@@ -15,7 +15,6 @@ export class RabbitMQService implements IMessageQueue {
     }
 
     async connect(): Promise<void> {
-        console.log(this.config.url)
         try {
             this.connection = await amqp.connect(this.config.url);
             this.channel = await this.connection.createChannel();
@@ -98,7 +97,7 @@ export class RabbitMQService implements IMessageQueue {
             throw new Error('Failed to publish message to RabbitMQ');
         }
 
-        this.logger.info(`Published single message ${message.id} (${message.type})`);
+        this.logger.debug(`Published single message ${message.id} (${message.type})`);
     }
 
     private async publishBatchAsSingle(messages: IMessage[]): Promise<void> {

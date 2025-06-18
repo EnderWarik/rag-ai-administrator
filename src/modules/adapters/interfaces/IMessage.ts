@@ -1,7 +1,7 @@
 export interface IMessage {
     id: string;
     platform: PlatformEnum;
-    type: MessageEnum;
+    type: MessageTypeEnum;
     userId: string;
     chatId: string;
     content: string;
@@ -64,7 +64,7 @@ export enum AttachmentTypeEnum {
     STICKER = "sticker"
 }
 
-export enum MessageEnum {
+export enum MessageTypeEnum {
     TEXT = "text",
     PHOTO = "photo",
     VIDEO = "video",

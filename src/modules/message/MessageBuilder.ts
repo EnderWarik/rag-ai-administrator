@@ -1,4 +1,4 @@
-import {IMessage, MessageEnum, PlatformEnum} from "@/modules/adapters/interfaces/IMessage";
+import {IMessage, MessageTypeEnum, PlatformEnum} from "@/modules/adapters/interfaces/IMessage";
 
 export class MessageBuilder {
     private message: Partial<IMessage> = {};
@@ -13,7 +13,7 @@ export class MessageBuilder {
         return this;
     }
 
-    setType(type: MessageEnum): MessageBuilder {
+    setType(type: MessageTypeEnum): MessageBuilder {
         this.message.type = type;
         return this;
     }

@@ -1,5 +1,5 @@
 import {Annotation, CompiledStateGraph, END, START, StateGraph} from "@langchain/langgraph";
-import {AIMessage, BaseMessage, HumanMessage, SystemMessage} from "@langchain/core/messages";
+import {AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage} from "@langchain/core/messages";
 import {Logger} from "@/modules/logger/Logger";
 import {IAIConfig} from "@/modules/config/interfaces/IAIConfig";
 import {BaseChatModel} from "@langchain/core/dist/language_models/chat_models";
@@ -228,26 +228,32 @@ export class GraphController {
                 const toolMessages = [];
 
                 for (const toolCall of lastMessage.tool_calls) {
-                    // const tool = tools.find(t => t.name === toolCall.name);
-                    // if (tool) {
+                    try {
+                        const result = await this.toolsManager.executeFunction(
+                            toolCall.name,
+                            toolCall.args,
+                            state
+                        );
 
-                    //todo: выработать единый формат функций
-                    const result = await this.toolsManager.executeFunction(
-                        toolCall.name,
-                        toolCall.args,
-                        state
-                    );
+                        const toolMessage = new ToolMessage({
+                            tool_call_id: toolCall.id,
+                            content: typeof result === "string" ? result : JSON.stringify(result),
+                            name: toolCall.name,
+                            status: "success"
+                        });
 
-                    const contentString = typeof result === "string" ? result : JSON.stringify(result);
+                        toolMessages.push(toolMessage);
+                    } catch (error) {
 
+                        const errorMessage = new ToolMessage({
+                            tool_call_id: toolCall.id,
+                            content: `Ошибка выполнения функции: ${error.message}`,
+                            name: toolCall.name,
+                            status: "error"
+                        });
 
-                    toolMessages.push({
-                        tool_call_id: toolCall.id,
-                        content: contentString,
-                        name: toolCall.name,
-                        type: "tool" as const
-                    });
-                    // }
+                        toolMessages.push(errorMessage);
+                    }
                 }
 
                 return {messages: toolMessages};

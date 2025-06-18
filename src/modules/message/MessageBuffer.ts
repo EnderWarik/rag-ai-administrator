@@ -16,18 +16,20 @@ export class MessageBuffer implements IMessageBuffer {
     }
 
     addMessage(userId: string, message: IMessage): void {
-        this.logger.debug("получено сообщение", message.type)
+        this.logger.debug("получено сообщение", message.type);
+
         if (!this.isBufferEnabled()) {
             this.messageProcessor.processMessage(message);
             return;
         }
 
-        if (!this.buffer.has(userId)) {
-            this.buffer.set(userId, []);
-        }
+        const userBuf = this.buffer.get(userId) ?? [];
+        userBuf.push(message);
+        this.buffer.set(userId, userBuf);
 
-        this.buffer.get(userId)!.push(message);
-        this.resetTimer(userId);
+        if (!this.timers.has(userId)) {
+            this.startBatchTimer(userId);
+        }
     }
 
     getMessages(userId: string): IMessage[] {
@@ -47,24 +49,23 @@ export class MessageBuffer implements IMessageBuffer {
         return this.config.messageBufferTimeout;
     }
 
-    private resetTimer(userId: string): void {
-        this.clearTimer(userId);
-
+    private startBatchTimer(userId: string): void {
+        const timeout = this.getBufferTimeout();
         const timer = setTimeout(() => {
-            const messages = this.getMessages(userId);
-            if (messages.length > 0) {
-                this.messageProcessor.processMessageBatch(messages);
-                this.clearMessages(userId);
+            const msgs = this.getMessages(userId);
+            if (msgs.length > 0) {
+                this.messageProcessor.processMessageBatch(msgs);
             }
-        }, this.getBufferTimeout());
+            this.clearMessages(userId);
+        }, timeout);
 
         this.timers.set(userId, timer);
     }
 
     private clearTimer(userId: string): void {
-        const existingTimer = this.timers.get(userId);
-        if (existingTimer) {
-            clearTimeout(existingTimer);
+        const existing = this.timers.get(userId);
+        if (existing) {
+            clearTimeout(existing);
             this.timers.delete(userId);
         }
     }
