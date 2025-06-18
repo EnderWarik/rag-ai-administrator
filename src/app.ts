@@ -24,13 +24,14 @@ import {PlatformEnum} from "@/modules/adapters/interfaces/IMessage";
 import {IAdminService} from "@/modules/adapters/interfaces/IAdminService";
 import {connectOperator} from "@/examples/functions/connectOperator";
 import {EnvConfigManager} from "@/modules/config/EnvConfigManager";
-import {RabbitMQService} from "@/modules/messageQueue/RabbitMQService";
+import {RabbitMQService} from "@/modules/queue/RabbitMQService";
 import {TelegramMessageHandler} from "@/modules/adapters/telegram/TelegramMessageHandler";
 import {MessageBuilder} from "@/modules/message/MessageBuilder";
 import {MessageBuffer} from "@/modules/message/MessageBuffer";
 import {MessageProcessor} from "@/modules/message/MessageProcessor";
 import {MessageQueueService} from "@/modules/message/MessageQueueService";
 import {MessageConverter} from "@/modules/message/MessageConverter";
+import {RabbitMQLoadBalancer} from "@/modules/queue/RabbitMQLoadBalancer";
 
 dotenv.config();
 
@@ -188,6 +189,10 @@ async function main2() {
     //
     // whatsappAdapter.start()
 
+
+    // PART 2
+
+    const loadBalancer = new RabbitMQLoadBalancer()
 
 }
 

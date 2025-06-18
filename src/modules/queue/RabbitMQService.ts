@@ -1,8 +1,9 @@
-import {IMessage, IMessageQueue} from "@/modules/adapters/telegram/tgNew";
 import amqp, {Channel, ChannelModel} from 'amqplib';
-import {IRabbitMQConfig} from "@/modules/messageQueue/interfaces/IRabbitMQConfig";
+import {IRabbitMQConfig} from "@/modules/queue/interfaces/IRabbitMQConfig";
 import {LoggerFactory} from "@/modules/logger/LoggerFactory";
 import {Logger} from "@/modules/logger/Logger";
+import {IMessageQueue} from "@/modules/message/interfaces/IMessageQueue";
+import {IMessage} from "@/modules/adapters/interfaces/IMessage";
 
 export class RabbitMQService implements IMessageQueue {
     private connection: ChannelModel | null = null;

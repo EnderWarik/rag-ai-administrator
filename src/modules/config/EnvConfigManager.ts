@@ -8,10 +8,11 @@ import {
     DEFAULT_RABBIT_MQ_RETRY_ATTEMPTS,
     DEFAULT_RABBIT_MQ_RETRY_DELAY
 } from "@/modules/config/constants";
-import {IRabbitMQConfig} from "@/modules/messageQueue/interfaces/IRabbitMQConfig";
+import {IRabbitMQConfig} from "@/modules/queue/interfaces/IRabbitMQConfig";
 import * as process from "node:process";
 import {IMessageBufferConfig} from "@/modules/message/interfaces/IMessageBufferConfig";
 import {IWhatsAppAdapterConfig} from "@/modules/adapters/whatsapp/interfaces/IWhatsAppAdapterConfig";
+import {ILoadBalancerConfig} from "@/modules/queue/interfaces/ILoadBalancerConfig";
 
 export class EnvConfigManager {
 
@@ -43,6 +44,22 @@ export class EnvConfigManager {
         return {
             messageBufferEnabled: process.env.MESSAGE_BUFFER_ENABLED === 'true',
             messageBufferTimeout: parseInt(process.env.MESSAGE_BUFFER_TIMEOUT || '0') || DEFAULT_MESSAGE_QUEUE_BUFFER_TIMEOUT
+        }
+    }
+
+    getLoadBalancerConfig(): ILoadBalancerConfig {
+
+        //todo: вынести в энвы
+        return {
+            scaleUpThreshold: parseInt(process.env.SCALE_UP_THRESHOLD || '80'),
+            scaleDownThreshold: parseInt(process.env.SCALE_DOWN_THRESHOLD || '20'),
+            minInstances: parseInt(process.env.MIN_INSTANCES || '1'),
+            maxInstances: parseInt(process.env.MAX_INSTANCES || '10'),
+            checkInterval: parseInt(process.env.CHECK_INTERVAL || '60000'), // 1 минута
+            queueName: process.env.QUEUE_NAME || 'messages',
+            scaleUpDelay: parseInt(process.env.SCALE_UP_DELAY || '5000'), // 5 секунд
+            scaleDownDelay: parseInt(process.env.SCALE_DOWN_DELAY || '30000'), // 30 секунд
+            enableMetrics: process.env.ENABLE_METRICS === 'true' || true,
         }
     }
 
