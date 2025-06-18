@@ -1,9 +1,9 @@
-import {IAdminService} from "@/modules/adapters/interfaces/IAdminService";
 import {LoggerAdminNotifier} from "@/modules/logger/LoggerAdminNotifier";
 import {Logger} from "@/modules/logger/Logger";
 import {ILoggerConfig} from "@/modules/logger/interfaces/ILoggerConfig";
 import {LogLevelEnum} from "@/modules/logger/enums/LogLevelEnum";
 import * as process from "node:process";
+import {IAdminService} from "@/modules/admin/IAdminService";
 
 export class LoggerFactory {
     private static adminService: IAdminService | null = null;

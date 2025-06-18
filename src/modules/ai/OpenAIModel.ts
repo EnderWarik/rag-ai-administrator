@@ -1,4 +1,3 @@
-import {IAIResponse} from "@/modules/ai/interfaces/IAIResponse";
 import {IAIModel} from "@/modules/ai/interfaces/IAIModel";
 import {ChatOpenAI} from "@langchain/openai";
 import {IAIConfig} from "@/modules/config/interfaces/IAIConfig";

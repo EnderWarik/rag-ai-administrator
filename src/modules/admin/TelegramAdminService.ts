@@ -141,7 +141,7 @@ export class TelegramAdminService implements IAdminService {
             message,
             {
                 parse_mode: 'HTML',
-                message_thread_id: user.telegramTopicId,
+                message_thread_id: user.adminTelegramTopicId,
                 reply_markup: keyboard
             }
         );
@@ -152,7 +152,7 @@ export class TelegramAdminService implements IAdminService {
             this.config.adminGroupChatId,
             sent.message_id,
             {
-                message_thread_id: user.telegramTopicId,
+                message_thread_id: user.adminTelegramTopicId,
                 disable_notification: true,
             }
         );
@@ -163,7 +163,7 @@ export class TelegramAdminService implements IAdminService {
     async logUserMessage(user: User, message: IMessage): Promise<void> {
         const messageView = this.createUserInfoView(user, false, false, message.content)
         await this.sendMessageToTopic(
-            user.telegramTopicId!,
+            user.adminTelegramTopicId!,
             messageView,
             'Ошибка логирования сообщения пользователя:'
         );
@@ -172,7 +172,7 @@ export class TelegramAdminService implements IAdminService {
     async logAIResponse(user: User, response: string): Promise<void> {
         const messageView = this.createUserInfoView(user, false, true, response)
         await this.sendMessageToTopic(
-            user.telegramTopicId!,
+            user.adminTelegramTopicId!,
             messageView,
             'Ошибка логирования ответа AI:'
         );
@@ -322,7 +322,7 @@ export class TelegramAdminService implements IAdminService {
                 await this.userService.updateUser(id, {isOperatorHandle: isOperatorHandle});
 
                 const user = await this.userService.findUser({id: id});
-                const msgId = user?.telegramWelcomeMessageId!;
+                const msgId = user?.adminTelegramWelcomeMessageId!;
 
                 const keyboard = this.buildModeKeyboard(isOperatorHandle, user);
                 await this.bot.telegram.editMessageReplyMarkup(
@@ -336,7 +336,7 @@ export class TelegramAdminService implements IAdminService {
                 await this.bot.telegram.sendMessage(
                     this.config.adminGroupChatId,
                     `✅ Режим переключён на ${isOperatorHandle ? '«операторский»' : '«пользовательский»'}!`,
-                    {message_thread_id: user?.telegramTopicId}
+                    {message_thread_id: user?.adminTelegramTopicId}
                 );
 
 
@@ -352,30 +352,29 @@ export class TelegramAdminService implements IAdminService {
             if (!threadId || msg.from.is_bot) return;
 
             const user = await this.userService.findUser({
-                telegramTopicId: threadId,
+                adminTelegramTopicId: threadId,
             });
 
             if (!user) return;
 
             DomainEvents.publish("OperatorReply", {
                 user: user,
-                text: msg.text
+                text: msg.text || ""
             });
         });
 
 
         DomainEvents.subscribe("ConnectOperator", async (userId) => {
             //todo: выпилить юзер сервайс
-            const userService = new UserService();
-            const user = await userService.findUser({id: userId});
+            const user = await this.userService.findUser({id: userId});
 
-            await userService.setOperatorHandle(userId, true)
-            const msgId = user?.telegramWelcomeMessageId!;
+            await this.userService.setOperatorHandle(userId, true)
+            const msgId = user?.adminTelegramWelcomeMessageId!;
 
             const keyboard = this.buildModeKeyboard(true, user);
             await this.bot.telegram.editMessageReplyMarkup(
                 this.config.adminGroupChatId,
-                user.telegramWelcomeMessageId!,
+                msgId,
                 undefined,
                 {inline_keyboard: keyboard}
             );
@@ -389,7 +388,7 @@ export class TelegramAdminService implements IAdminService {
 
             const chatIdShort = this.config.adminGroupChatId.toString().replace(/^-100/, '');
             const threadId = this.config.operatorNotificationHelpUserTopicId;
-            const topicUrl = `https://t.me/c/${chatIdShort}/${user?.telegramTopicId}`;
+            const topicUrl = `https://t.me/c/${chatIdShort}/${user?.adminTelegramTopicId}`;
 
             await this.bot.telegram.sendMessage(
                 this.config.adminGroupChatId,

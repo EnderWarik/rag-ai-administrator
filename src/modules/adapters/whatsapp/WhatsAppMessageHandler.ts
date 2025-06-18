@@ -3,7 +3,6 @@ import {AWhatsAppMessageHandler} from "@/modules/adapters/whatsapp/handlers/AWha
 import {IMessageBuffer} from "@/modules/message/interfaces/IMessageBuffer";
 import {LoggerFactory} from "@/modules/logger/LoggerFactory";
 import {WhatsAppTextHandler} from "@/modules/adapters/whatsapp/handlers/WhatsAppTextHandler";
-import {PlatformEnum} from "@/modules/adapters/interfaces/IMessage";
 import {WhatsAppImageHandler} from "@/modules/adapters/whatsapp/handlers/WhatsAppImageHandler";
 import {WhatsAppAudioHandler} from "@/modules/adapters/whatsapp/handlers/WhatsAppAudioHandler";
 import {WhatsAppVoiceHandler} from "@/modules/adapters/whatsapp/handlers/WhatsAppVoiceHandler";
@@ -13,6 +12,7 @@ import {WhatsAppLocationHandler} from "@/modules/adapters/whatsapp/handlers/What
 import {WhatsAppContactHandler} from "@/modules/adapters/whatsapp/handlers/WhatsAppContactHandler";
 import {MessageBuilder} from "@/modules/message/MessageBuilder";
 import {Logger} from "@/modules/logger/Logger";
+import {PlatformEnum} from "@/modules/message/interfaces/IMessage";
 
 export class WhatsAppMessageHandler {
     private handlers: AWhatsAppMessageHandler[] = [];

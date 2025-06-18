@@ -1,7 +1,7 @@
 import {Message} from "whatsapp-web.js";
 import {AWhatsAppMessageHandler} from "./AWhatsAppMessageHandler";
 import {WhatsAppMessageEnum} from "@/modules/adapters/whatsapp/enums/WhatsAppMessageEnum";
-import {IAttachment, IMessage} from "@/modules/adapters/interfaces/IMessage";
+import {IAttachment, IMessage} from "@/modules/message/interfaces/IMessage";
 import {v4 as uuidv4} from 'uuid';
 
 export class WhatsAppLocationHandler extends AWhatsAppMessageHandler {

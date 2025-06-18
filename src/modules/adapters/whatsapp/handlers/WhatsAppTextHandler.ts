@@ -1,7 +1,7 @@
 import {Message} from "whatsapp-web.js";
 import {AWhatsAppMessageHandler} from "./AWhatsAppMessageHandler";
 import {WhatsAppMessageEnum} from "@/modules/adapters/whatsapp/enums/WhatsAppMessageEnum";
-import {IAttachment} from "@/modules/adapters/interfaces/IMessage";
+import {IAttachment} from "@/modules/message/interfaces/IMessage";
 
 export class WhatsAppTextHandler extends AWhatsAppMessageHandler {
     canHandle(messageType: string): boolean {

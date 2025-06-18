@@ -1,7 +1,7 @@
 import {Telegraf} from 'telegraf';
-import {IInputMessageAdapter} from "@/modules/adapters/interfaces/IInputMessageAdapter";
 import {Logger} from "@/modules/logger/Logger";
 import {LoggerFactory} from "@/modules/logger/LoggerFactory";
+import {IInputMessageAdapter} from "@/modules/message/interfaces/IInputMessageAdapter";
 
 export class TelegramAdapter implements IInputMessageAdapter {
     public readonly platform = 'telegram';
@@ -13,17 +13,6 @@ export class TelegramAdapter implements IInputMessageAdapter {
         this.logger = LoggerFactory.create(this.constructor.name);
         this.bot = new Telegraf(token);
         this.setupHandlers();
-
-        // DomainEvents.subscribe("OperatorReply", async ({user, text}) => {
-        //     if (user.platform !== PlatformEnum.TELEGRAM) return
-        //     //todo: выпилить это
-        //     await this.memoryManager.saveMessage(
-        //         user?.id,
-        //         user?.platform,
-        //         new AIMessage(text)
-        //     );
-        //     await this.sendMessage(user.telegramChatId, `${text}`);
-        // });
     }
 
     async start(): Promise<void> {
@@ -62,17 +51,17 @@ export class TelegramAdapter implements IInputMessageAdapter {
         this.logger.info("[stop] TelegramAdapter успешно остановлен");
     }
 
-    async sendMessage(userId: number, content: string, options?: any): Promise<void> {
+    async sendMessage(chatId: string, content: string, options?: any): Promise<void> {
         if (!this.isRunning) {
             this.logger.warn("[sendMessage] Невозможно отправить сообщение, адаптер не запущен");
             return;
         }
 
         try {
-            await this.bot.telegram.sendMessage(userId, content);
-            this.logger.debug(`[sendMessage] Сообщение отправлено в чат ${userId}`);
+            await this.bot.telegram.sendMessage(chatId, content);
+            this.logger.debug(`[sendMessage] Сообщение отправлено в чат ${chatId}`);
         } catch (error) {
-            this.logger.error(`[sendMessage] Ошибка отправки сообщения в чат ${userId}`, error as Error);
+            this.logger.error(`[sendMessage] Ошибка отправки сообщения в чат ${chatId}`, error as Error);
         }
     }
 

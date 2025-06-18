@@ -1,22 +1,19 @@
 import {FindManyOptions, FindOptionsWhere, Repository} from 'typeorm';
 import {User} from "@/modules/db/entities/User";
-import {IMessage} from "@/modules/adapters/interfaces/IMessage";
 import {AppDataSource} from "@/modules/db/AppDataSource";
+import {IMessage} from "@/modules/message/interfaces/IMessage";
 
 export interface CreateUserDto {
     platform: string;
-    telegramId?: string;
-    whatsAppId?: string;
+    chatId?: string;
     firstName?: string;
     lastName?: string;
     middleName?: string;
-    telegramWelcomeMessageId?: number;
-    telegramChatId?: number;
+    adminTelegramWelcomeMessageId?: number;
     telegramUsername?: string;
     username?: string;
     phoneNumber?: string;
-    telegramTopicId?: number;
-    telegramTopicName?: string;
+    adminTelegramTopicId?: number;
     isOperatorHandle?: boolean;
     metadata?: Record<string, any>;
 }
@@ -25,21 +22,19 @@ export interface UpdateUserDto {
     firstName?: string;
     lastName?: string;
     middleName?: string;
-    telegramWelcomeMessageId?: number;
-    telegramChatId?: number;
+    adminTelegramWelcomeMessageId?: number;
+    chatId?: number;
     username?: string;
     phoneNumber?: string;
     telegramUsername?: string;
-    telegramTopicId?: number;
-    telegramTopicName?: string;
+    adminTelegramTopicId?: number;
     isOperatorHandle?: boolean;
     metadata?: Record<string, any>;
 }
 
 export interface UserFilters {
     platform?: string;
-    telegramId?: string;
-    whatsAppId?: string;
+    chatId?: string;
     username?: string;
     firstName?: string;
     lastName?: string;
@@ -72,10 +67,9 @@ export class UserService {
     ): Promise<User | null> {
         const identifierFields = [
             userData.id && {id: userData.id},
-            userData.telegramId && {telegramId: userData.telegramId},
-            userData.telegramChatId && {telegramChatId: userData.telegramChatId},
-            userData.telegramTopicId && {telegramTopicId: userData.telegramTopicId},
-            userData.whatsAppId && {whatsAppId: userData.whatsAppId},
+            userData.chatId && {chatId: userData.chatId},
+            userData.chatId && {chatId: userData.chatId},
+            userData.adminTelegramTopicId && {adminTelegramTopicId: userData.adminTelegramTopicId},
             userData.phoneNumber && {phoneNumber: userData.phoneNumber}
         ].filter(Boolean);
 
@@ -95,19 +89,6 @@ export class UserService {
         }
 
         return null
-    }
-
-    async getUserByAnyId(
-        id: string | number,
-        idType?: 'id' | 'telegramId' | 'whatsAppId' | 'phoneNumber'
-    ): Promise<User | null> {
-        if (idType) {
-            return await this.userRepository.findOne({
-                where: {[idType]: id}
-            });
-        }
-
-        return this.getUserById(id as number);
     }
 
     async getUserById(id: number): Promise<User | null> {
@@ -136,8 +117,7 @@ export class UserService {
         const where: FindOptionsWhere<User> = {};
 
         if (filters.platform) where.platform = filters.platform;
-        if (filters.telegramId) where.telegramId = filters.telegramId;
-        if (filters.whatsAppId) where.whatsAppId = filters.whatsAppId;
+        if (filters.chatId) where.chatId = filters.chatId;
         if (filters.username) where.username = filters.username;
         if (filters.firstName) where.firstName = filters.firstName;
         if (filters.lastName) where.lastName = filters.lastName;
@@ -207,44 +187,6 @@ export class UserService {
         return count > 0;
     }
 
-    async getUsersStats(): Promise<{
-        total: number;
-        operatorHandled: number;
-        byPlatform: Record<string, number>;
-        withTelegramTopics: number;
-        withWhatsApp: number;
-    }> {
-        const total = await this.userRepository.count();
-        const operatorHandled = await this.userRepository.count({where: {isOperatorHandle: true}});
-        const withTelegramTopics = await this.userRepository.count({
-            where: {telegramTopicId: {$ne: null} as any}
-        });
-        const withWhatsApp = await this.userRepository.count({
-            where: {whatsAppId: {$ne: null} as any}
-        });
-
-        // Статистика по платформам
-        const platformStats = await this.userRepository
-            .createQueryBuilder('user')
-            .select('user.platform', 'platform')
-            .addSelect('COUNT(*)', 'count')
-            .groupBy('user.platform')
-            .getRawMany();
-
-        const byPlatform: Record<string, number> = {};
-        platformStats.forEach(stat => {
-            byPlatform[stat.platform] = parseInt(stat.count);
-        });
-
-        return {
-            total,
-            operatorHandled,
-            byPlatform,
-            withTelegramTopics,
-            withWhatsApp
-        };
-    }
-
     createUserDtoFromMessage(message: IMessage): CreateUserDto {
         const baseDto: CreateUserDto = {
             platform: message.platform,
@@ -255,15 +197,14 @@ export class UserService {
             case 'telegram':
                 return {
                     ...baseDto,
-                    telegramId: message.userId,
+                    chatId: message.chatId,
                     telegramUsername: message.metadata?.userName,
-                    telegramChatId: parseFloat(message.chatId)
                 };
 
             case 'whatsapp':
                 return {
                     ...baseDto,
-                    whatsAppId: message.userId,
+                    chatId: message.userId,
                     phoneNumber: message.userId
                 };
 

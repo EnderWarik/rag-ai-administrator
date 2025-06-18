@@ -1,6 +1,6 @@
 import {Context} from "telegraf";
-import {IMessage} from "@/modules/adapters/interfaces/IMessage";
 import {TelegramUser} from "@/modules/adapters/telegram/interfaces/TelegramUser";
+import {IMessage} from "@/modules/message/interfaces/IMessage";
 
 export class TelegramMetadataFactory {
     static createBaseMetadata(ctx: Context): Partial<IMessage['metadata']> {

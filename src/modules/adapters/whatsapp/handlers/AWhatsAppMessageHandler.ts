@@ -1,14 +1,15 @@
 import {Message} from "whatsapp-web.js";
 import {v4 as uuidv4} from "uuid";
 import {MessageBuilder} from "@/modules/message/MessageBuilder";
+
+import {WhatsAppMessageEnum} from "@/modules/adapters/whatsapp/enums/WhatsAppMessageEnum";
 import {
     AttachmentTypeEnum,
     IAttachment,
     IMessage,
     MessageTypeEnum,
     PlatformEnum
-} from "@/modules/adapters/interfaces/IMessage";
-import {WhatsAppMessageEnum} from "@/modules/adapters/whatsapp/enums/WhatsAppMessageEnum";
+} from "@/modules/message/interfaces/IMessage";
 
 export abstract class AWhatsAppMessageHandler {
     protected messageBuilder: MessageBuilder;

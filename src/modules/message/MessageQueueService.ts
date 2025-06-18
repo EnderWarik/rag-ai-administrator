@@ -1,5 +1,5 @@
-import {IMessage} from "@/modules/adapters/interfaces/IMessage";
 import {IMessageQueue} from "@/modules/message/interfaces/IMessageQueue";
+import {IMessage} from "@/modules/message/interfaces/IMessage";
 
 export class MessageQueueService implements IMessageQueue {
     constructor(private messageQueue: IMessageQueue) {

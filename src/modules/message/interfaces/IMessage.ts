@@ -3,7 +3,7 @@ export interface IMessage {
     platform: PlatformEnum;
     type: MessageTypeEnum;
     userId: string;
-    chatId: number;
+    chatId: string;
     content: string;
     timeSend: Date;
     metadata: IMessageMetadata;

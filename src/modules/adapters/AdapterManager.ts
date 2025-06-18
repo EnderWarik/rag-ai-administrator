@@ -22,7 +22,7 @@ export class AdapterManager {
         this.logger.info(`Адаптер удален: ${platform}`);
     }
 
-    async sendMessage(platform: string, chatId: number, content: string): Promise<void> {
+    async sendMessage(platform: string, chatId: string, content: string): Promise<void> {
         const adapter = this.adapters.get(platform);
 
         if (!adapter) {

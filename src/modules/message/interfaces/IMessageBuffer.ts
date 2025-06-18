@@ -1,4 +1,4 @@
-import {IMessage} from "@/modules/adapters/interfaces/IMessage";
+import {IMessage} from "@/modules/message/interfaces/IMessage";
 
 export interface IMessageBuffer {
     addMessage(userId: string, message: IMessage): void;

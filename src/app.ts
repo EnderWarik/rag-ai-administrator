@@ -146,7 +146,7 @@ async function main() {
 
     //todo: подумать как можно избаватьбся от event-driven
     DomainEvents.subscribe("OperatorReply", ({user, text}) => {
-            adapterManager.sendMessage(user.platform, user.telegramChatId)
+            adapterManager.sendMessage(user.platform, user.chatId, text)
         }
     );
 
@@ -162,6 +162,9 @@ async function main() {
     // todo: длбавить чтоыбы стопалось все
     // errorHandler.setManager(messageManager)
 
+
+    //todo: почистить миграции
+    //todo: использовать messageTypeEnum
     appLogger.debug("Приложение успешно инициализировано");
 }
 

@@ -1,6 +1,7 @@
 import {User} from '@/modules/db/entities/User';
-import {IMessage} from '@/modules/adapters/interfaces/IMessage';
-import {IErrorLogData} from "@/modules/adapters/telegram/TelegramAdminService";
+import {IErrorLogData} from "@/modules/admin/TelegramAdminService";
+import {IMessage} from "@/modules/message/interfaces/IMessage";
+
 
 export interface IAdminService {
     /**

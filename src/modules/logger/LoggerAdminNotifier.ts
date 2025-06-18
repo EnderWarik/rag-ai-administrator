@@ -1,8 +1,10 @@
 import {Logger} from "@/modules/logger/Logger";
-import {IAdminService} from "@/modules/adapters/interfaces/IAdminService";
+
 import {ILoggerConfig} from "@/modules/logger/interfaces/ILoggerConfig";
 import {ILogContext} from "@/modules/logger/interfaces/ILogContext";
-import {IErrorLogData} from "@/modules/adapters/telegram/TelegramAdminService";
+import {IAdminService} from "@/modules/admin/IAdminService";
+import {IErrorLogData} from "@/modules/admin/TelegramAdminService";
+
 
 export class LoggerAdminNotifier extends Logger {
     private adminService: IAdminService;

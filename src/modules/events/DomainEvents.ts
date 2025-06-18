@@ -1,5 +1,5 @@
-import {IMessage} from "@/modules/adapters/interfaces/IMessage";
 import {User} from "@/modules/db/entities/User";
+import {IMessage} from "@/modules/message/interfaces/IMessage";
 
 type EventHandler<T> = (payload: T) => void;
 
@@ -9,7 +9,7 @@ interface EventMap {
     Shutdown: void;
     OperatorReply: {
         user: User,
-        text: string | undefined
+        text: string
     }
     ConnectOperator: number
 }

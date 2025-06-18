@@ -1,19 +1,13 @@
-import MessageManager from "@/modules/lang-graph/MessageManager";
 import {LoggerFactory} from "@/modules/logger/LoggerFactory";
 import {Logger} from "@/modules/logger/Logger";
 
 export class ErrorHandler {
-
-    messageManager: MessageManager | null = null;
     private logger: Logger
 
     constructor() {
         this.logger = LoggerFactory.create(this.constructor.name);
     }
 
-    setManager(messageManager: MessageManager) {
-        this.messageManager = messageManager
-    }
 
     setupGlobalErrorHandling(): void {
         process.on('uncaughtException', (error: Error) => {
@@ -21,7 +15,7 @@ export class ErrorHandler {
                 pid: process.pid
             });
 
-            this.messageManager?.stopAll()
+            // this.messageManager?.stopAll()
             setTimeout(() => {
                 process.exit(1);
             }, 3000);
@@ -36,7 +30,7 @@ export class ErrorHandler {
                     pid: process.pid
                 });
 
-            this.messageManager?.stopAll()
+            // this.messageManager?.stopAll()
             setTimeout(() => {
                 process.exit(1);
             }, 3000);
@@ -45,7 +39,7 @@ export class ErrorHandler {
         ['SIGTERM', 'SIGINT'].forEach(signal => {
             process.on(signal, () => {
                 this.logger.info(`Received ${signal}, starting graceful shutdown`);
-                this.messageManager?.stopAll()
+                // this.messageManager?.stopAll()
                 setTimeout(() => {
                     process.exit(0);
                 }, 3000);

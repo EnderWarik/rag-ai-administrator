@@ -1,8 +1,9 @@
 import {IMessageBuffer} from "@/modules/message/interfaces/IMessageBuffer";
-import {IMessage} from "@/modules/adapters/interfaces/IMessage";
+
 import {IMessageProcessor} from "@/modules/message/interfaces/IMessageProcessor";
 import {IMessageBufferConfig} from "@/modules/message/interfaces/IMessageBufferConfig";
 import {LoggerFactory} from "@/modules/logger/LoggerFactory";
+import {IMessage} from "@/modules/message/interfaces/IMessage";
 
 export class MessageBuffer implements IMessageBuffer {
     private buffer: Map<string, IMessage[]> = new Map();
@@ -16,8 +17,6 @@ export class MessageBuffer implements IMessageBuffer {
     }
 
     addMessage(userId: string, message: IMessage): void {
-        this.logger.debug("получено сообщение", message.type);
-
         if (!this.isBufferEnabled()) {
             this.messageProcessor.processMessage(message);
             return;

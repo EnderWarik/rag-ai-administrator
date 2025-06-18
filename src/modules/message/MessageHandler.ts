@@ -74,7 +74,7 @@ export class MessageHandler {
         const dto = this.userService.createUserDtoFromMessage(message);
         let user = await this.userService.findUser(dto);
 
-        if (!user || !user.telegramTopicId) {
+        if (!user || !user.adminTelegramTopicId) {
             if (!user) {
                 user = await this.userService.createUser(dto);
                 this.logger.info("Создан новый пользователь", {
@@ -85,12 +85,12 @@ export class MessageHandler {
 
             const topicId = await this.adminService.createUserTopic(user);
             user = await this.userService.updateUser(user.id, {
-                telegramTopicId: topicId,
+                adminTelegramTopicId: topicId,
             });
 
             const messageId = await this.adminService.sendWelcomeMessage(user);
 
-            await this.userService.updateUser(user.id, {telegramWelcomeMessageId: messageId});
+            await this.userService.updateUser(user.id, {adminTelegramWelcomeMessageId: messageId});
 
 
             this.logger.debug("Настроен топик для пользователя", {
@@ -103,7 +103,7 @@ export class MessageHandler {
     }
 
     private async handleOperatorMode(user: any, message: IMessage): Promise<boolean> {
-        if (user.isOperatorHandle && user.telegramTopicId) {
+        if (user.isOperatorHandle && user.adminTelegramTopicId) {
             this.logger.info("Сообщение обрабатывается в режиме оператора", {
                 userId: user.id,
                 platform: message.platform
@@ -116,7 +116,7 @@ export class MessageHandler {
             );
 
             await this.adminService.sendMessageToTopic(
-                user.telegramTopicId,
+                user.adminTelegramTopicId,
                 message.content,
                 "ошибка отправки сообщения клиента при работе оператора"
             );

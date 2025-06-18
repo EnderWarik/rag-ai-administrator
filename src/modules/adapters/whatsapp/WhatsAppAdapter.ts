@@ -1,6 +1,5 @@
 import {Client, LocalAuth, Message} from 'whatsapp-web.js';
-import {IInputMessageAdapter} from "@/modules/adapters/interfaces/IInputMessageAdapter";
-import {PlatformEnum} from "@/modules/adapters/interfaces/IMessage";
+
 import {Logger} from "@/modules/logger/Logger";
 // @ts-ignore
 import * as qrcode from 'qrcode-terminal';
@@ -9,8 +8,9 @@ import * as path from 'path';
 import {IWhatsAppAdapterConfig} from "@/modules/adapters/whatsapp/interfaces/IWhatsAppAdapterConfig";
 import {LoggerFactory} from "@/modules/logger/LoggerFactory";
 import {DomainEvents} from "@/modules/events/DomainEvents";
-import {MemoryManager} from "@/modules/memory/MemoryManager";
 import {WhatsAppMessageHandler} from "@/modules/adapters/whatsapp/WhatsAppMessageHandler";
+import {PlatformEnum} from "@/modules/message/interfaces/IMessage";
+import {IInputMessageAdapter} from "@/modules/message/interfaces/IInputMessageAdapter";
 
 
 export class WhatsAppAdapter implements IInputMessageAdapter {
@@ -22,7 +22,6 @@ export class WhatsAppAdapter implements IInputMessageAdapter {
     private isReady = false;
     private reconnectAttempts = 0;
 
-    private memoryManager: MemoryManager;
     private whatsappMessageHandler: WhatsAppMessageHandler;
 
     constructor(config: IWhatsAppAdapterConfig, whatsappMessageHandler: WhatsAppMessageHandler) {
@@ -36,20 +35,7 @@ export class WhatsAppAdapter implements IInputMessageAdapter {
         };
 
         this.whatsappMessageHandler = whatsappMessageHandler
-        // this.memoryManager = memoryManager
         this.initializeClient();
-
-        //
-        // DomainEvents.subscribe("OperatorReply", async ({user, text}) => {
-        //     if (user.platform !== PlatformEnum.WHATSAPP) return
-        //     //todo: выпилить это
-        //     await this.memoryManager.saveMessage(
-        //         user?.id,
-        //         user?.platform,
-        //         new AIMessage(text)
-        //     );
-        //     await this.sendMessage(user.whatsAppId, `${text}`);
-        // });
     }
 
 
@@ -81,14 +67,14 @@ export class WhatsAppAdapter implements IInputMessageAdapter {
         }
     }
 
-    async sendMessage(userId: number, content: string, options?: any): Promise<void> {
+    async sendMessage(chatId: string, content: string, options?: any): Promise<void> {
         if (!this.isRunning || !this.isReady) {
             this.logger.warn("[sendMessage] Невозможно отправить сообщение, адаптер не готов");
             return;
         }
 
         try {
-            const chatId = this.formatPhoneNumber(userId.toString());
+            const chat_id = this.formatPhoneNumber(chatId);
             const maxLength = 4000;
 
             if (content.length > maxLength) {
@@ -97,19 +83,19 @@ export class WhatsAppAdapter implements IInputMessageAdapter {
                 for (let i = 0; i < parts.length; i++) {
                     const part = parts[i];
                     const prefix = parts.length > 1 ? `📝 Часть ${i + 1}/${parts.length}:\n\n` : '';
-                    await this.client.sendMessage(chatId, prefix + part);
+                    await this.client.sendMessage(chat_id, prefix + part);
 
                     if (i < parts.length - 1) {
                         await new Promise(resolve => setTimeout(resolve, 1000));
                     }
                 }
             } else {
-                await this.client.sendMessage(chatId, content);
+                await this.client.sendMessage(chat_id, content);
             }
 
-            this.logger.debug(`[sendMessage] Сообщение отправлено пользователю ${userId}`);
+            this.logger.debug(`[sendMessage] Сообщение отправлено пользователю ${chatId}`);
         } catch (error) {
-            this.logger.error(`[sendMessage] Ошибка отправки сообщения пользователю ${userId}`, error as Error);
+            this.logger.error(`[sendMessage] Ошибка отправки сообщения пользователю ${chatId}`, error as Error);
         }
     }
 

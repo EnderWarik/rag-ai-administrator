@@ -1,4 +1,4 @@
-import {IMessage, MessageTypeEnum, PlatformEnum} from "@/modules/adapters/interfaces/IMessage";
+import {IMessage, MessageTypeEnum, PlatformEnum} from "@/modules/message/interfaces/IMessage";
 
 export class MessageBuilder {
     private message: Partial<IMessage> = {};
