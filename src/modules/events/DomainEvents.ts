@@ -14,6 +14,8 @@ interface EventMap {
     }
     ConnectOperator: number,
     QueueMetric: ILoadBalancerMetrics
+    ReceiveMessage: { user: User, message: IMessage }
+    ResponseMessage: { user: User, message: string }
 }
 
 export class DomainEvents {

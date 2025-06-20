@@ -7,6 +7,7 @@ import {AIProcessor} from "@/modules/lang-graph/AIProcessor";
 import {IAdminService} from "@/modules/admin/IAdminService";
 import {IMessage} from "@/modules/message/interfaces/IMessage";
 import {AdapterManager} from "@/modules/adapters/AdapterManager";
+import {DomainEvents} from "@/modules/events/DomainEvents";
 
 export class MessageHandler {
     private aiProcessor: AIProcessor;
@@ -49,12 +50,14 @@ export class MessageHandler {
                 return;
             }
 
+            DomainEvents.publish("ReceiveMessage", {user, message})
+            
             const aiResponse = await this.processWithAI(message, user.id);
 
             await this.sendResponseToUser(message, aiResponse);
 
             await this.adminService.logAIResponse(user, aiResponse);
-
+            DomainEvents.publish("ResponseMessage", {user, message: aiResponse})
             return;
 
         } catch (error) {

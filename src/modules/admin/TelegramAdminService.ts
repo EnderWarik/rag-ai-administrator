@@ -182,11 +182,11 @@ export class TelegramAdminService implements IAdminService {
         );
 
 
-        // @ts-ignore
         await this.bot.telegram.pinChatMessage(
             this.config.adminGroupChatId,
             sent.message_id,
             {
+                // @ts-ignore
                 message_thread_id: user.adminTelegramTopicId,
                 disable_notification: true,
             }
@@ -361,6 +361,7 @@ export class TelegramAdminService implements IAdminService {
                 const user = await this.userService.findUser({id: id});
                 const msgId = user?.adminTelegramWelcomeMessageId!;
 
+                if (!user) throw new Error(`Пользователя с id ${id} не существует`)
                 const keyboard = this.buildModeKeyboard(isOperatorHandle, user);
                 await this.bot.telegram.editMessageReplyMarkup(
                     this.config.adminGroupChatId,
@@ -406,37 +407,47 @@ export class TelegramAdminService implements IAdminService {
             //todo: выпилить юзер сервайс
             const user = await this.userService.findUser({id: userId});
 
-            await this.userService.setOperatorHandle(userId, true)
-            const msgId = user?.adminTelegramWelcomeMessageId!;
-
-            const keyboard = this.buildModeKeyboard(true, user);
-            await this.bot.telegram.editMessageReplyMarkup(
-                this.config.adminGroupChatId,
-                msgId,
-                undefined,
-                {inline_keyboard: keyboard}
-            );
-
-
-            const options: any = {}
-            if (this.config.qrCodeTopicId) {
-                options.message_thread_id = this.config.qrCodeTopicId;
-            }
-
-
-            const chatIdShort = this.config.adminGroupChatId.toString().replace(/^-100/, '');
             const threadId = this.config.operatorNotificationHelpUserTopicId;
-            const topicUrl = `https://t.me/c/${chatIdShort}/${user?.adminTelegramTopicId}`;
+            if (user) {
+                await this.userService.setOperatorHandle(userId, true)
+                const msgId = user?.adminTelegramWelcomeMessageId!;
 
-            await this.bot.telegram.sendMessage(
-                this.config.adminGroupChatId,
-                `Нужна помощь пользователю <a href="${topicUrl}">открыть тему</a>`,
-                {
-                    message_thread_id: threadId,
-                    parse_mode: 'HTML',
+                const keyboard = this.buildModeKeyboard(true, user);
+                await this.bot.telegram.editMessageReplyMarkup(
+                    this.config.adminGroupChatId,
+                    msgId,
+                    undefined,
+                    {inline_keyboard: keyboard}
+                );
+
+
+                const options: any = {}
+                if (this.config.qrCodeTopicId) {
+                    options.message_thread_id = this.config.qrCodeTopicId;
                 }
-            );
 
+
+                const chatIdShort = this.config.adminGroupChatId.toString().replace(/^-100/, '');
+                const topicUrl = `https://t.me/c/${chatIdShort}/${user?.adminTelegramTopicId}`;
+
+                await this.bot.telegram.sendMessage(
+                    this.config.adminGroupChatId,
+                    `Нужна помощь пользователю <a href="${topicUrl}">открыть тему</a>`,
+                    {
+                        message_thread_id: threadId,
+                        parse_mode: 'HTML',
+                    }
+                );
+            } else {
+                await this.bot.telegram.sendMessage(
+                    this.config.adminGroupChatId,
+                    `Пользователя с id ${userId} не существует`,
+                    {
+                        message_thread_id: threadId,
+                        parse_mode: 'HTML',
+                    }
+                );
+            }
         })
     }
 

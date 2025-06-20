@@ -233,7 +233,7 @@ export class GraphController {
                         );
 
                         const toolMessage = new ToolMessage({
-                            tool_call_id: toolCall.id,
+                            tool_call_id: toolCall.id || toolCall.name,
                             content: typeof result === "string" ? result : JSON.stringify(result),
                             name: toolCall.name,
                             status: "success"
@@ -242,14 +242,16 @@ export class GraphController {
                         toolMessages.push(toolMessage);
                     } catch (error) {
 
-                        const errorMessage = new ToolMessage({
-                            tool_call_id: toolCall.id,
-                            content: `Ошибка выполнения функции: ${error.message}`,
-                            name: toolCall.name,
-                            status: "error"
-                        });
+                        if (error instanceof Error) {
+                            const errorMessage = new ToolMessage({
+                                tool_call_id: toolCall.id || toolCall.name,
+                                content: `Ошибка выполнения функции: ${error.message}`,
+                                name: toolCall.name,
+                                status: "error"
+                            });
 
-                        toolMessages.push(errorMessage);
+                            toolMessages.push(errorMessage);
+                        }
                     }
                 }
 

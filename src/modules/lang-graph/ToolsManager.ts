@@ -128,7 +128,7 @@ export default class ToolsManager {
                 description: funcConfig.description,
                 schema: schema,
                 func: async (input) => {
-                    return await this.executeFunction(funcConfig.name, input);
+                    throw new Error(`Функция ${funcConfig.name} должна вызываться через executeFunction с контекстом`);
                 }
             });
 

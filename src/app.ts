@@ -35,6 +35,9 @@ import {PlatformEnum} from "@/modules/message/interfaces/IMessage";
 import {TelegramAdminService} from "@/modules/admin/TelegramAdminService";
 import {AdapterManager} from "@/modules/adapters/AdapterManager";
 import {AIMessage} from "@langchain/core/messages";
+import {TypingIndicatorManager} from "@/modules/adapters/telegram/TypingIndicatorManager";
+import {WhatsAppMessageHandler} from "@/modules/adapters/whatsapp/WhatsAppMessageHandler";
+import {WhatsAppAdapter} from "@/modules/adapters/whatsapp/WhatsAppAdapter";
 
 dotenv.config();
 
@@ -90,11 +93,11 @@ async function main() {
         telegramAdmin.sendQRCode(qr, PlatformEnum.WHATSAPP)
     );
 
-    // const messageBuffer2 = new MessageBuffer(envConfigManager.getMessageBufferConfig(), messageProcessor)
-    // const whatsappMessageHandler = new WhatsAppMessageHandler(messageBuilder, messageBuffer2)
-    // const whatsappAdapter = new WhatsAppAdapter(envConfigManager.getWhatsAppAdapterConfig(), whatsappMessageHandler)
-    //
-    // whatsappAdapter.start()
+    const messageBuffer2 = new MessageBuffer(envConfigManager.getMessageBufferConfig(), messageProcessor)
+    const whatsappMessageHandler = new WhatsAppMessageHandler(messageBuilder, messageBuffer2)
+    const whatsappAdapter = new WhatsAppAdapter(envConfigManager.getWhatsAppAdapterConfig(), whatsappMessageHandler)
+
+    whatsappAdapter.start()
 
 
     // PART 2
@@ -167,11 +170,12 @@ async function main() {
     await loadBalancer.start()
 
 
-    // adapterManager.registerAdapter(PlatformEnum.WHATSAPP,whatsappAdapter)
+    adapterManager.registerAdapter(PlatformEnum.WHATSAPP, whatsappAdapter)
 
     // todo: длбавить чтоыбы стопалось все
     // errorHandler.setManager(messageManager)
 
+    const typingManager = new TypingIndicatorManager(telegramAdapter.bot)
 
     //todo: почистить миграции
     //todo: использовать messageTypeEnum
