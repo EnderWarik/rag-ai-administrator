@@ -16,6 +16,7 @@ export const AppDataSource = new DataSource({
     database: process.env.PG_DB,
 
     entities: [Conversation, Summary, User],
+    //todo: не работает на проде
     migrations: ['src/modules/db/migrations/*.ts'],
     synchronize: false,
     logging: false,

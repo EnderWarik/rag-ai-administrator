@@ -4,8 +4,8 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "build": "tsc",
-    "start": "node dist/index.js",
+    "build": "tsc && tsc-alias",
+    "start": "node dist/src/app.js",
     "dev": "ts-node --transpile-only -r tsconfig-paths/register src/app.ts",
     "typeorm": "ts-node -r tsconfig-paths/register ./node_modules/typeorm/cli"
   },
@@ -20,7 +20,7 @@
     "langsmith": "^0.3.30",
     "ts-node": "^10.9.2",
     "ts-node-dev": "^2.0.0",
-    "tsconfig-paths": "^4.2.0",
+    "tsc-alias": "^1.8.16",
     "typescript": "^5.8.3"
   },
   "dependencies": {
@@ -36,6 +36,7 @@
     "qrcode-terminal": "^0.12.0",
     "reflect-metadata": "^0.2.2",
     "telegraf": "^4.16.3",
+    "tsconfig-paths": "^4.2.0",
     "typeorm": "^0.3.24",
     "whatsapp-web.js": "^1.30.0"
   }

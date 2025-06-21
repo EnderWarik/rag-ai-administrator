@@ -39,10 +39,20 @@ echo -e "${YELLOW}📤 Копируем файлы на сервер...${NC}"
 # Копируем собранное приложение
 scp -r ./dist $SERVER_USER@$SERVER_HOST:$SERVER_PATH/
 
+ssh $SERVER_USER@$SERVER_HOST "rm -rf $SERVER_PATH/rabbitmq && mkdir -p $SERVER_PATH/rabbitmq"
+
+scp ./rabbitmq/rabbitmq.conf $SERVER_USER@$SERVER_HOST:$SERVER_PATH/rabbitmq/
+scp ./rabbitmq/enabled_plugins $SERVER_USER@$SERVER_HOST:$SERVER_PATH/rabbitmq/
+
 scp -r ./package-lock.json $SERVER_USER@$SERVER_HOST:$SERVER_PATH/
 
+scp -r ./package.json $SERVER_USER@$SERVER_HOST:$SERVER_PATH/
 # Копируем package.json
-scp ./package.json $SERVER_USER@$SERVER_HOST:$SERVER_PATH/
+scp ./docker-compose.yml $SERVER_USER@$SERVER_HOST:$SERVER_PATH/
+
+scp ./ai-config.yaml $SERVER_USER@$SERVER_HOST:$SERVER_PATH/
+
+scp ./tsconfig.json npm install --save-dev tsc-alias $SERVER_USER@$SERVER_HOST:$SERVER_PATH/
 
 # Копируем .env файл
 scp ./.env $SERVER_USER@$SERVER_HOST:$SERVER_PATH/
@@ -58,6 +68,11 @@ cd $SERVER_PATH
 # Устанавливаем только production зависимости
 echo "📦 Установка зависимостей..."
 npm install --only=production
+
+docker-compose up -d
+
+npm run typeorm migration:run -- -d src/modules/db/AppDataSource.ts
+
 
 # Останавливаем приложение если оно уже запущено
 echo "🛑 Останавливаем предыдущую версию..."
