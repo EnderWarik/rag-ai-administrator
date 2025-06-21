@@ -2,7 +2,7 @@ model:
   provider: openai
   name: gpt-4o-mini
   temperature: 0.4
-  maxTokens: 1500
+  maxTokens: 2000
 
 memory:
   shortTerm:
