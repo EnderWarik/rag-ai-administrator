@@ -25,8 +25,8 @@ export class EnvConfigManager {
         this.logger = LoggerFactory.create(this.constructor.name);
     }
 
-    getOpenAiToken(): string {
-        this.validateEnvKeys(["OPENAI_API_KEY"])
+    getAiToken(): string {
+        this.validateEnvKeys(["AI_API_KEY"])
         return process.env.OPENAI_API_KEY!
     }
 
