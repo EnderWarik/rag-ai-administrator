@@ -9,7 +9,7 @@ export class ClaudeModel implements IAIModel {
 
     constructor(apiKey: string, config: IAIConfig) {
         this.llm = new ChatAnthropic({
-            anthropicApiKey: apiKey,
+            apiKey: apiKey,
             model: config.model.name,
             temperature: config.model.temperature,
             maxTokens: config.model.maxTokens,

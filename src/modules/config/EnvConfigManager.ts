@@ -16,6 +16,7 @@ import {IMessageBufferConfig} from "@/modules/message/interfaces/IMessageBufferC
 import {IWhatsAppAdapterConfig} from "@/modules/adapters/whatsapp/interfaces/IWhatsAppAdapterConfig";
 import {ILoadBalancerConfig} from "@/modules/queue/interfaces/ILoadBalancerConfig";
 import {IQdrantConfig} from "@/modules/memory/interfaces/IQdrantConfig";
+import {IYClientsConfig} from "@/modules/integrations/y2clients/interfaces/IYClientsConfig";
 
 export class EnvConfigManager {
 
@@ -25,9 +26,22 @@ export class EnvConfigManager {
         this.logger = LoggerFactory.create(this.constructor.name);
     }
 
+    getYClientsConfig(): IYClientsConfig {
+        this.validateEnvKeys(
+            [
+                "YCLIENTS_API_URL",
+                "YCLIENTS_BEARER_TOKEN",
+                "YCLIENTS_USER_TOKEN"
+            ])
+        return {
+            apiUrl: process.env.YCLIENTS_API_URL!,
+            bearerToken: process.env.YCLIENTS_BEARER_TOKEN!,
+            userToken: process.env.YCLIENTS_USER_TOKEN!,
+        }
+    }
     getAiToken(): string {
         this.validateEnvKeys(["AI_API_KEY"])
-        return process.env.OPENAI_API_KEY!
+        return process.env.AI_API_KEY!
     }
 
     getTelegramAdminConfig(): ITelegramAdminConfig {
@@ -108,12 +122,12 @@ export class EnvConfigManager {
 
     getQdrantConfig(): IQdrantConfig {
         this.validateEnvKeys([
-            "OPENAI_API_KEY",
+            "AI_API_KEY",
             "QDRANT_URL",
             "QDRANT_API_KEY",
         ])
         return {
-            openaiApiKey: process.env.OPENAI_API_KEY!,
+            openaiApiKey: process.env.AI_API_KEY!,
             qdrantUrl: process.env.QDRANT_URL!,
             qdrantApiKey: process.env.QDRANT_API_KEY!,
             embeddingModel: process.env.QDRANT_EMBEDDING_MODEL || DEFAULT_EMBEDDING_MODEL,

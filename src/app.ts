@@ -11,7 +11,6 @@ import {SummaryService} from "@/modules/db/services/summary/SummaryService";
 import {ConversationService} from "@/modules/db/services/conversation/ConversationService";
 import {ShortTermMemory} from "@/modules/memory/short/ShortTermMemory";
 import {TelegramAdapter} from "@/modules/adapters/telegram/TelegramAdapter";
-import {phone_client} from "@/examples/functions/phoneClient";
 import {ErrorHandler} from "@/modules/logger/ErrorHandler";
 import {UserService} from "@/modules/db/services/user/UserService";
 import {LoggerFactory} from "@/modules/logger/LoggerFactory";
@@ -37,6 +36,13 @@ import {AIMessage} from "@langchain/core/messages";
 import {TypingIndicatorManager} from "@/modules/adapters/telegram/TypingIndicatorManager";
 import {WhatsAppMessageHandler} from "@/modules/adapters/whatsapp/WhatsAppMessageHandler";
 import {WhatsAppAdapter} from "@/modules/adapters/whatsapp/WhatsAppAdapter";
+import {
+    cancel_booking, connect_operator,
+    create_booking,
+    get_available_slots, get_booking_details, get_branch_stats,
+    get_client_bookings, get_masters, get_services, update_booking,
+    YClientsAPI
+} from "@/modules/integrations/y2clients/YClientsAPI";
 import {AIProviderFactory} from "@/modules/ai/AIProviderFactory";
 
 dotenv.config();
@@ -121,8 +127,16 @@ async function main() {
 
     const toolsManager = new ToolsManager(aiConfig);
     toolsManager.registerFunctionHandlers({
-        phone_client,
-        connectOperator
+        get_available_slots,
+        create_booking,
+        get_client_bookings,
+        cancel_booking,
+        get_services,
+        get_masters,
+        connect_operator,
+        get_booking_details,
+        update_booking,
+        get_branch_stats
     });
 
     const conversationService = new ConversationService();
@@ -187,6 +201,9 @@ async function main() {
 
     const typingManager = new TypingIndicatorManager(telegramAdapter.bot)
 
+
+
+    const yclients = new YClientsAPI(envConfigManager.getYClientsConfig())
     //todo: почистить миграции
     //todo: использовать messageTypeEnum
     appLogger.debug("Приложение успешно инициализировано");
