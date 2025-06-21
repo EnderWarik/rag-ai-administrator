@@ -1,7 +1,6 @@
 import * as dotenv from "dotenv";
 import {GraphController} from "@/modules/lang-graph/GraphController";
 import {IAIModel} from "@/modules/ai/interfaces/IAIModel";
-import {OpenAIModel} from "@/modules/ai/OpenAIModel";
 import ToolsManager from "@/modules/lang-graph/ToolsManager";
 import PromptGenerator from "@/modules/lang-graph/PromptGenerator";
 import {MemoryExtractor} from "@/modules/memory/MemoryExtractor";
@@ -38,6 +37,7 @@ import {AIMessage} from "@langchain/core/messages";
 import {TypingIndicatorManager} from "@/modules/adapters/telegram/TypingIndicatorManager";
 import {WhatsAppMessageHandler} from "@/modules/adapters/whatsapp/WhatsAppMessageHandler";
 import {WhatsAppAdapter} from "@/modules/adapters/whatsapp/WhatsAppAdapter";
+import {AIProviderFactory} from "@/modules/ai/AIProviderFactory";
 
 dotenv.config();
 
@@ -105,8 +105,18 @@ async function main() {
     const configManager = new AIConfigManager(envConfigManager.getAiConfigPath())
     //todo: слишком много где используется 1 конфиг, поправить
     const aiConfig = configManager.getConfig()
-    //todo: продумать смену openai
-    const aiModel: IAIModel = new OpenAIModel(envConfigManager.getOpenAiToken(), aiConfig);
+
+    const provider = aiConfig.model.provider;
+    if (!provider) {
+        throw new Error("Провайдер AI должен быть указан в конфигурации (model.provider)");
+    }
+
+    const aiProviderFactory = new AIProviderFactory()
+    if (!aiProviderFactory.isProviderSupported(provider)) {
+        throw new Error(`Неподдерживаемый провайдер: ${provider}. Доступные: ${aiProviderFactory.getAvailableProviders().join(', ')}`);
+    }
+
+    const aiModel: IAIModel = aiProviderFactory.createModel(provider, envConfigManager.getAiToken(), aiConfig);
     const model = aiModel.getModel();
 
     const toolsManager = new ToolsManager(aiConfig);
@@ -122,7 +132,7 @@ async function main() {
 
     const qdrantMemoryStorage = new QdrantMemoryStorage(envConfigManager.getQdrantConfig());
 
-    const aiModelMemory: IAIModel = new OpenAIModel(envConfigManager.getOpenAiToken(), aiConfig);
+    const aiModelMemory: IAIModel = aiProviderFactory.createModel(provider, envConfigManager.getAiToken(), aiConfig);
     const memoryExtractor = new MemoryExtractor(aiModelMemory.getModel());
 
     const memoryManager = new MemoryManager(
