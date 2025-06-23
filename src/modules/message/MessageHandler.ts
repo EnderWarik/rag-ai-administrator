@@ -35,7 +35,7 @@ export class MessageHandler {
     async handleMessage(message: IMessage): Promise<void> {
         const startTime = Date.now();
 
-        await this.userService.deleteUser(4)
+        await this.userService.deleteUser(16)
         try {
             this.logger.debug("Начало обработки сообщения", {
                 userId: message.userId,

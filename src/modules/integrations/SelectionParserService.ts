@@ -1,5 +1,5 @@
 import { BaseChatModel } from '@langchain/core/dist/language_models/chat_models';
-import { HumanMessage, SystemMessage } from '@langchain/core/messages';
+import {BaseMessage, HumanMessage, SystemMessage} from '@langchain/core/messages';
 import { Logger } from '@/modules/logger/Logger';
 import { LoggerFactory } from '@/modules/logger/LoggerFactory';
 
@@ -17,6 +17,13 @@ export interface ParsedSelection {
     error?: string;
 }
 
+export interface ConversationContext {
+    lastBotMessage?: string;
+    lastUserMessage?: string;
+    messageHistory?: BaseMessage[];
+    userName?: string;
+}
+
 export class SelectionParserService {
     private logger: Logger;
     private aiModel: BaseChatModel;
@@ -26,11 +33,11 @@ export class SelectionParserService {
         this.aiModel = aiModel;
     }
 
-
     async parseSelection(
         userInput: string,
         options: SelectionOption[],
-        context: 'branch' | 'category' | 'service' | 'staff' | 'time'
+        context: 'branch' | 'category' | 'service' | 'staff' | 'time',
+        conversationContext?: ConversationContext
     ): Promise<ParsedSelection> {
         try {
             this.logger.debug(`Парсинг выбора "${userInput}" из ${options.length} вариантов (${context})`);
@@ -53,9 +60,16 @@ export class SelectionParserService {
                 };
             }
 
+            // Сначала пробуем простой парсинг
+            const simpleResult = this.parseSimpleSelection(userInput, options, conversationContext);
+            if (simpleResult && simpleResult.confidence >= 0.7) {
+                return simpleResult;
+            }
+
+            // Если простой парсинг не сработал - используем ИИ с контекстом
             const systemPrompt = this.buildSystemPrompt(context);
             const optionsList = this.formatOptionsForAI(options);
-            const userPrompt = this.buildUserPrompt(userInput, optionsList, context);
+            const userPrompt = this.buildUserPromptWithContext(userInput, optionsList, context, conversationContext);
 
             const response = await this.aiModel.invoke([
                 new SystemMessage(systemPrompt),
@@ -78,26 +92,24 @@ export class SelectionParserService {
         }
     }
 
-    async parseBranchSelection(userInput: string, branches: SelectionOption[]): Promise<ParsedSelection> {
-        return this.parseSelection(userInput, branches, 'branch');
+    async parseBranchSelection(userInput: string, branches: SelectionOption[], conversationContext?: ConversationContext): Promise<ParsedSelection> {
+        return this.parseSelection(userInput, branches, 'branch', conversationContext);
     }
 
-    async parseCategorySelection(userInput: string, categories: SelectionOption[]): Promise<ParsedSelection> {
-        return this.parseSelection(userInput, categories, 'category');
+    async parseCategorySelection(userInput: string, categories: SelectionOption[], conversationContext?: ConversationContext): Promise<ParsedSelection> {
+        return this.parseSelection(userInput, categories, 'category', conversationContext);
     }
 
-    async parseServiceSelection(userInput: string, services: SelectionOption[]): Promise<ParsedSelection> {
-        return this.parseSelection(userInput, services, 'service');
+    async parseServiceSelection(userInput: string, services: SelectionOption[], conversationContext?: ConversationContext): Promise<ParsedSelection> {
+        return this.parseSelection(userInput, services, 'service', conversationContext);
     }
 
-
-    async parseStaffSelection(userInput: string, staff: SelectionOption[]): Promise<ParsedSelection> {
-        return this.parseSelection(userInput, staff, 'staff');
+    async parseStaffSelection(userInput: string, staff: SelectionOption[], conversationContext?: ConversationContext): Promise<ParsedSelection> {
+        return this.parseSelection(userInput, staff, 'staff', conversationContext);
     }
 
-
-    async parseTimeSelection(userInput: string, timeSlots: SelectionOption[]): Promise<ParsedSelection> {
-        return this.parseSelection(userInput, timeSlots, 'time');
+    async parseTimeSelection(userInput: string, timeSlots: SelectionOption[], conversationContext?: ConversationContext): Promise<ParsedSelection> {
+        return this.parseSelection(userInput, timeSlots, 'time', conversationContext);
     }
 
     private buildSystemPrompt(context: string): string {
@@ -113,12 +125,16 @@ export class SelectionParserService {
 
 ЗАДАЧА: Определить какой ID выбрал пользователь из списка вариантов ${contextNames[context as keyof typeof contextNames]}.
 
+ВАЖНО: Учитывай контекст предыдущих сообщений! Если пользователь говорит "да", "подходит", "этот", "беру" - ищи в предыдущих сообщениях, что именно предлагалось.
+
 ПРАВИЛА АНАЛИЗА:
-1. Ищи точные совпадения названий
-2. Ищи частичные совпадения ключевых слов
-3. Учитывай порядковые номера ("первый", "второй", "1", "2")
-4. Учитывай указания ("этот", "эту", "тот", "выбираю")
-5. Для времени понимай форматы: "14:30", "в 2 дня", "половина третьего"
+1. Анализируй КОНТЕКСТ разговора - что предлагалось в последнем сообщении бота
+2. Ищи точные совпадения названий
+3. Ищи частичные совпадения ключевых слов
+4. Учитывай порядковые номера ("первый", "второй", "1", "2")
+5. Учитывай указания ("этот", "эту", "тот", "выбираю")
+6. Для подтверждений ("да", "подходит", "беру") - берите вариант из предыдущего сообщения
+7. Для времени понимай форматы: "14:30", "в 2 дня", "половина третьего"
 
 ФОРМАТ ОТВЕТА (СТРОГО JSON):
 {
@@ -128,11 +144,12 @@ export class SelectionParserService {
 }
 
 ПРИМЕРЫ:
+Бот: "Выберите услугу: Шугаринг классический"
+Пользователь: "да"
+Ответ: {"selected_id": ID_шугаринга_классического, "confidence": 0.95, "explanation": "Пользователь подтвердил предложенную услугу"}
+
 Пользователь: "первый"
 Ответ: {"selected_id": ID_первого_в_списке, "confidence": 0.9, "explanation": "Выбран первый вариант"}
-
-Пользователь: "хочу шугаринг классический"  
-Ответ: {"selected_id": ID_содержащего_"классический_шугаринг", "confidence": 0.8, "explanation": "Найдено совпадение по ключевым словам"}
 
 Пользователь: "не знаю"
 Ответ: {"selected_id": null, "confidence": 0.0, "explanation": "Пользователь не сделал выбор"}`;
@@ -144,13 +161,37 @@ export class SelectionParserService {
         ).join('\n');
     }
 
-    private buildUserPrompt(userInput: string, optionsList: string, context: string): string {
-        return `ДОСТУПНЫЕ ВАРИАНТЫ:
+    private buildUserPromptWithContext(
+        userInput: string,
+        optionsList: string,
+        context: string,
+        conversationContext?: ConversationContext
+    ): string {
+        let prompt = `
+${conversationContext?.userName ? "Пользователя зовут" + conversationContext?.userName  : ""}
+        ДОСТУПНЫЕ ВАРИАНТЫ:
 ${optionsList}
 
-СЛОВА ПОЛЬЗОВАТЕЛЯ: "${userInput}"
+СЛОВА ПОЛЬЗОВАТЕЛЯ: "${userInput}"`;
 
-Определи какой ID выбрал пользователь. Если не можешь определить - верни null.`;
+        // Добавляем контекст разговора
+        if (conversationContext) {
+            if (conversationContext.lastBotMessage) {
+                prompt += `\n\nПОСЛЕДНЕЕ СООБЩЕНИЕ БОТА: "${conversationContext.lastBotMessage}"`;
+            }
+
+            if (conversationContext.messageHistory && conversationContext.messageHistory.length > 0) {
+                const recentHistory = conversationContext.messageHistory
+                    .slice(-4) // Берем последние 4 сообщения
+                    .map(msg => `${msg.getType() === 'human' ? 'Пользователь' : 'Бот'}: "${msg.content}"`)
+                    .join('\n');
+                prompt += `\n\nИСТОРИЯ СООБЩЕНИЙ:\n${recentHistory}`;
+            }
+        }
+
+        prompt += `\n\nОпредели какой ID выбрал пользователь. Если не можешь определить - верни null.`;
+
+        return prompt;
     }
 
     private parseAIResponse(response: string, options: SelectionOption[]): ParsedSelection {
@@ -190,7 +231,6 @@ ${optionsList}
 
         } catch (error) {
             this.logger.error('Ошибка парсинга ответа AI', error as Error);
-
             // Фолбэк: пытаемся найти числа в ответе
             return this.fallbackParseResponse(response, options);
         }
@@ -234,9 +274,31 @@ ${optionsList}
         };
     }
 
-
-    parseSimpleSelection(userInput: string, options: SelectionOption[]): ParsedSelection | null {
+    parseSimpleSelection(
+        userInput: string,
+        options: SelectionOption[],
+        conversationContext?: ConversationContext
+    ): ParsedSelection | null {
         const input = userInput.toLowerCase().trim();
+
+        // Обработка подтверждений с контекстом
+        const confirmationWords = ['да', 'подходит', 'беру', 'этот', 'эту', 'это', 'выбираю', 'хочу эту', 'хочу этот'];
+        const isConfirmation = confirmationWords.some(word => input.includes(word));
+
+        // Если есть контекст последнего сообщения бота с предложением
+        if (isConfirmation && conversationContext?.lastBotMessage) {
+            // Ищем упоминания услуг в последнем сообщении бота
+            for (const option of options) {
+                if (conversationContext.lastBotMessage.toLowerCase().includes(option.title.toLowerCase())) {
+                    return {
+                        success: true,
+                        selectedId: option.id,
+                        confidence: 0.9,
+                        explanation: `Простой парсер: найдено подтверждение "${option.title}" из предыдущего сообщения`
+                    };
+                }
+            }
+        }
 
         // Порядковые номера
         const orderWords = {
@@ -280,126 +342,19 @@ ${optionsList}
 
         return null; // Не удалось распарсить простым способом
     }
-}
 
-export class EnhancedSelectionService {
-    private selectionParser: SelectionParserService;
-    private cacheService: any; // SimpleJsonCacheService
-    private contextService: any; // BookingContextService
+    // Новый метод для извлечения предложенных опций из сообщения бота
+    extractSuggestedOptionsFromMessage(botMessage: string, allOptions: SelectionOption[]): SelectionOption[] {
+        const suggested: SelectionOption[] = [];
 
-    constructor(
-        selectionParser: SelectionParserService,
-        cacheService: any,
-        contextService: any
-    ) {
-        this.selectionParser = selectionParser;
-        this.cacheService = cacheService;
-        this.contextService = contextService;
+        for (const option of allOptions) {
+            if (botMessage.toLowerCase().includes(option.title.toLowerCase())) {
+                suggested.push(option);
+            }
+        }
+
+        return suggested;
     }
-
-    /**
-     * Умный выбор филиала с парсингом
-     */
-    async smartSelectBranch(userId: string, userInput: string, availableBranches: SelectionOption[]): Promise<{
-        success: boolean;
-        selectedBranch?: any;
-        categories?: any[];
-        error?: string;
-        needClarification?: boolean;
-        suggestions?: string[];
-    }> {
-        // Сначала пытаемся простой парсинг
-        let parseResult = this.selectionParser.parseSimpleSelection(userInput, availableBranches);
-
-        // Если не получилось - используем AI
-        if (!parseResult || parseResult.confidence < 0.7) {
-            parseResult = await this.selectionParser.parseBranchSelection(userInput, availableBranches);
-        }
-
-        if (!parseResult.success || !parseResult.selectedId) {
-            return {
-                success: false,
-                needClarification: true,
-                error: "Не удалось определить выбранный филиал",
-                suggestions: availableBranches.slice(0, 3).map(b => b.title)
-            };
-        }
-
-        // Выполняем выбор филиала
-        const branch = await this.cacheService.getBranchById(parseResult.selectedId);
-        if (!branch) {
-            return {
-                success: false,
-                error: "Филиал не найден"
-            };
-        }
-
-        // Сохраняем в контексте и получаем категории
-        await this.contextService.updateContext(userId, {
-            branchId: parseResult.selectedId,
-            stage: 'selecting_category'
-        });
-
-        const categories = await this.cacheService.getBranchCategories(parseResult.selectedId);
-
-        return {
-            success: true,
-            selectedBranch: branch,
-            categories
-        };
-    }
-
-    /**
-     * Умный выбор категории с парсингом
-     */
-    async smartSelectCategory(userId: string, userInput: string, availableCategories: SelectionOption[]): Promise<{
-        success: boolean;
-        selectedCategory?: any;
-        services?: any[];
-        error?: string;
-        needClarification?: boolean;
-    }> {
-        // Аналогично для категорий
-        let parseResult = this.selectionParser.parseSimpleSelection(userInput, availableCategories);
-
-        if (!parseResult || parseResult.confidence < 0.7) {
-            parseResult = await this.selectionParser.parseCategorySelection(userInput, availableCategories);
-        }
-
-        if (!parseResult.success || !parseResult.selectedId) {
-            return {
-                success: false,
-                needClarification: true,
-                error: "Не удалось определить выбранную категорию"
-            };
-        }
-
-        const bookingContext = await this.contextService.getContext(userId);
-        if (!bookingContext?.branchId) {
-            return {
-                success: false,
-                error: "Сначала выберите филиал"
-            };
-        }
-
-        const services = await this.cacheService.getCategoryServices(
-            bookingContext.branchId,
-            parseResult.selectedId
-        );
-
-        await this.contextService.updateContext(userId, {
-            categoryId: parseResult.selectedId,
-            stage: 'selecting_service'
-        });
-
-        return {
-            success: true,
-            selectedCategory: { id: parseResult.selectedId },
-            services
-        };
-    }
-
-    // Аналогично для остальных типов выбора...
 }
 
 // Функция создания парсера

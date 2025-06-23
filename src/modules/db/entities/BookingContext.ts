@@ -27,7 +27,7 @@ export class BookingContext {
     @Column({name: 'selected_time', type: 'time', nullable: true})
     selectedTime?: string;
 
-    @Column({type: 'enum', enum: ['selecting_branch', 'selecting_category', 'selecting_service', 'selecting_staff', 'selecting_time', 'confirming'], default: 'selecting_branch'})
+    @Column({type: 'enum', enum: ['selecting_branch', 'selecting_category', 'selecting_service', 'selecting_staff', 'ready_for_date', 'selecting_time', 'ready_for_booking'], default: 'selecting_branch'})
     stage!: string;
 
     @Column({type: 'jsonb', default: {}})

@@ -53,6 +53,8 @@ import {
     initializeCascadingServices, select_branch, select_category, select_service, select_staff
 } from "@/modules/integrations/y2clients/BookingFlowFunctions";
 import {BookingContextService} from "@/modules/db/services/booking/BookingContextService";
+import {SelectionParserService} from "@/modules/integrations/SelectionParserService";
+import {AIDateParserService} from "@/modules/integrations/y2clients/AIDateParserService";
 
 dotenv.config();
 
@@ -159,6 +161,7 @@ async function main() {
 
     const qdrantMemoryStorage = new QdrantMemoryStorage(envConfigManager.getQdrantConfig());
 
+    //todo: влзвращает иногда с md форматом, мб пересадить на openAI
     const aiModelMemory: IAIModel = aiProviderFactory.createModel(provider, envConfigManager.getAiToken(), aiConfig);
     const memoryExtractor = new MemoryExtractor(aiModelMemory.getModel());
 
@@ -223,7 +226,12 @@ async function main() {
 
     const bookingService = new BookingContextService()
 
-    initializeCascadingServices(jsonCacheService,bookingService,yClientsApi)
+    const aiModelParserSelecting: IAIModel = aiProviderFactory.createModel(provider, envConfigManager.getAiToken(), aiConfig);
+    const selectionParserService = new SelectionParserService(aiModelParserSelecting.getModel())
+
+    const aiModelParserSelectingDate: IAIModel = aiProviderFactory.createModel(provider, envConfigManager.getAiToken(), aiConfig);
+    const aIDateParserService = new AIDateParserService(aiModelParserSelectingDate.getModel())
+    initializeCascadingServices(jsonCacheService,bookingService,yClientsApi, selectionParserService, aIDateParserService)
     //todo: почистить миграции
     //todo: использовать messageTypeEnum
     appLogger.debug("Приложение успешно инициализировано");
