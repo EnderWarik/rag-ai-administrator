@@ -44,14 +44,11 @@ import {
     YClientsAPI
 } from "@/modules/integrations/y2clients/YClientsAPI";
 import {AIProviderFactory} from "@/modules/ai/AIProviderFactory";
+import {YClientsDataFetcher} from "@/modules/integrations/y2clients/sync-data/YClientsDataFetcher";
+import {JsonCacheService} from "@/modules/integrations/y2clients/sync-data/YClientsCacheService";
 
 dotenv.config();
 
-function regHandlers(adminService: IAdminService) {
-    DomainEvents.subscribe("QRCodeGenerated", qr =>
-        adminService.sendQRCode(qr, PlatformEnum.WHATSAPP)
-    );
-}
 
 async function main() {
     //todo: проверить необходимость всех энвов и конфига
@@ -209,8 +206,19 @@ async function main() {
     appLogger.debug("Приложение успешно инициализировано");
 }
 
-main().catch((error) => {
-    const appLogger = LoggerFactory.create("app")
-    appLogger.error("Глобальная ошибка, завершение программа", error);
-    process.exit(1);
-});
+// main().catch((error) => {
+//     const appLogger = LoggerFactory.create("app")
+//     appLogger.error("Глобальная ошибка, завершение программа", error);
+//     process.exit(1);
+// });
+
+async function fetchData() {
+    const envConfigManager = new EnvConfigManager()
+    const yClientsApi = new YClientsAPI(envConfigManager.getYClientsConfig())
+    const yClientsDataFetcher = new YClientsDataFetcher(yClientsApi)
+
+    const jsonCacheService = new JsonCacheService(yClientsDataFetcher)
+    await jsonCacheService.syncAll()
+}
+
+fetchData().then()
