@@ -4,6 +4,7 @@ import {Summary} from "@/modules/db/entities/Summary";
 import * as dotenv from "dotenv";
 import {User} from "@/modules/db/entities/User";
 import {LoggerFactory} from "@/modules/logger/LoggerFactory";
+import {BookingContext} from "@/modules/db/entities/BookingContext";
 
 dotenv.config();
 
@@ -15,7 +16,7 @@ export const AppDataSource = new DataSource({
     password: process.env.PG_PASSWORD,
     database: process.env.PG_DB,
 
-    entities: [Conversation, Summary, User],
+    entities: [Conversation, Summary, User, BookingContext],
     //todo: не работает на проде
     migrations: ['src/modules/db/migrations/*.ts'],
     synchronize: false,
