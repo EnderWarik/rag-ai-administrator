@@ -12,7 +12,6 @@ export class ClaudeModel implements IAIModel {
             apiKey: apiKey,
             model: config.model.name,
             temperature: config.model.temperature,
-            maxTokens: config.model.maxTokens,
             streaming: false,
         })
     }

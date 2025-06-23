@@ -22,7 +22,7 @@ export class YClientsAPI {
     private getHeaders(): Record<string, string> {
         return {
             'Content-Type': 'application/json',
-            'Accept': 'application/json',
+            'Accept': 'application/vnd.api.v2+json',
             'Authorization': `Bearer ${this.bearerToken}, User ${this.userToken}`
         };
     }
@@ -43,10 +43,12 @@ export class YClientsAPI {
 
             if (!response.ok) {
                 this.logger.error(`YClients API ошибка: ${response.status}`, result);
+
+                if(!result.success && result.meta.message) return result.meta.message
                 throw new Error(`YClients API error: ${result.meta?.message || response.statusText}`);
             }
 
-            this.logger.debug(`YClients API ответ: ${method} ${url}`, { result });
+            this.logger.debug(`YClients API ответ: ${method} ${url}`);
             return result;
 
         } catch (error) {
@@ -63,20 +65,22 @@ export const get_available_slots = traceable(
     async (context: EnhancedState, params: {
         branch_id: number;
         service_ids: number[];
-        date_from: string;
-        date_to: string;
-        master_id?: number;
+        date: string; // Формат YYYY-MM-DD
+        staff_id: number; // ОБЯЗАТЕЛЬНЫЙ параметр согласно документации
     }) => {
         const logger = LoggerFactory.create("get_available_slots");
         logger.debug("Поиск доступных слотов", params);
 
         try {
-            const endpoint = `/book_times/${params.branch_id}`;
-            const queryParams = new URLSearchParams({
-                service_ids: params.service_ids.join(','),
-                date_from: params.date_from,
-                date_to: params.date_to,
-                ...(params.master_id && { staff_id: params.master_id.toString() })
+            // Правильный endpoint согласно документации: /book_times/{company_id}/{staff_id}/{date}
+            const endpoint = `/book_times/${params.branch_id}/${params.staff_id}/${params.date}`;
+
+            // Формируем параметры согласно документации
+            const queryParams = new URLSearchParams();
+
+            // Услуги передаются как массив
+            params.service_ids.forEach(id => {
+                queryParams.append('service_ids[]', id.toString());
             });
 
             const result = await yclientsAPI.makeRequest(`${endpoint}?${queryParams}`);
@@ -84,41 +88,34 @@ export const get_available_slots = traceable(
             if (!result.success || !result.data) {
                 return {
                     success: false,
-                    message: "Не удалось получить доступные слоты",
+                    message: "Нет доступных слотов на выбранную дату",
                     slots: []
                 };
             }
 
-            // Форматируем слоты для удобного отображения
-            const formattedSlots = result.data.map((day: any) => ({
-                date: day.date,
-                slots: day.times.map((time: any) => ({
-                    time: time.time,
-                    master_id: time.staff_id,
-                    master_name: time.staff_name,
-                    duration: time.duration,
-                    available: time.available
-                })).filter((slot: any) => slot.available)
-            })).filter((day: any) => day.slots.length > 0);
+            // Обрабатываем ответ (структура может отличаться)
+            const slots = result.data;
 
-            logger.info(`Найдено слотов: ${formattedSlots.length} дней`, {
+            logger.info(`Найдено слотов: ${slots.length}`, {
                 branch_id: params.branch_id,
-                service_ids: params.service_ids
+                service_ids: params.service_ids,
+                staff_id: params.staff_id,
+                date: params.date
             });
 
             return {
                 success: true,
-                message: `Найдены доступные слоты с ${params.date_from} по ${params.date_to}`,
-                slots: formattedSlots,
-                total_days: formattedSlots.length,
-                total_slots: formattedSlots.reduce((sum: number, day: any) => sum + day.slots.length, 0)
+                message: `Найдены доступные слоты на ${params.date}`,
+                slots: slots,
+                date: params.date,
+                total_slots: slots.length
             };
 
         } catch (error) {
             logger.error("Ошибка получения доступных слотов", error as Error);
             return {
                 success: false,
-                error: "Не удалось получить доступные слоты. Попробуйте позже или обратитесь к администратору.",
+                error: "Не удалось получить доступные слоты. Попробуйте позже.",
                 slots: []
             };
         }
@@ -130,7 +127,7 @@ export const create_booking = traceable(
     async (context: EnhancedState, params: {
         branch_id: number;
         service_ids: number[];
-        master_id: number;
+        staff_id: number;
         datetime: string;
         client_name: string;
         client_phone: string;
@@ -140,28 +137,21 @@ export const create_booking = traceable(
         logger.debug("Создание записи", params);
 
         try {
-            // Сначала проверяем/создаем клиента
-            const clientData = await findOrCreateClient(params.client_phone, params.client_name);
-
-            if (!clientData.success) {
-                return {
-                    success: false,
-                    error: "Не удалось создать клиента в системе"
-                };
-            }
-
-            // Создаем запись
             const bookingData = {
-                company_id: params.branch_id,
-                staff_id: params.master_id,
-                services: params.service_ids.map(id => ({ id })),
-                client_id: clientData.client_id,
-                datetime: params.datetime,
+                phone: params.client_phone,
+                fullname: params.client_name,
+                email: "nety@nety.ru",
+                appointments: [{
+                    id: 1,
+                    services: params.service_ids,
+                    staff_id: params.staff_id,
+                    datetime: params.datetime,
+                    custom_fields: {} //
+                }],
                 comment: params.comment || "",
-                send_sms: false // Можно настроить
             };
 
-            const result = await yclientsAPI.makeRequest('/book_record', 'POST', bookingData);
+            const result = await yclientsAPI.makeRequest(`/book_record/${params.branch_id}`, 'POST', bookingData);
 
             if (!result.success) {
                 return {
@@ -180,7 +170,6 @@ export const create_booking = traceable(
                 success: true,
                 message: `Отлично! Вы записаны на ${params.datetime}. Номер записи: ${result.data.id}`,
                 booking_id: result.data.id,
-                client_id: clientData.client_id,
                 datetime: params.datetime,
                 branch_id: params.branch_id,
                 services: params.service_ids
@@ -331,16 +320,14 @@ export const cancel_booking = traceable(
 export const get_services = traceable(
     async (context: EnhancedState, params: {
         branch_id: number;
-        category_id?: number;
     }) => {
         const logger = LoggerFactory.create("get_services");
         logger.debug("Получение услуг филиала", params);
 
         try {
-            let endpoint = `/company/${params.branch_id}/services`;
-            if (params.category_id) {
-                endpoint += `?category_id=${params.category_id}`;
-            }
+            // Используем правильный endpoint для YClients API
+            let endpoint = `/book_services/${params.branch_id}`;
+
 
             const result = await yclientsAPI.makeRequest(endpoint);
 
@@ -351,33 +338,33 @@ export const get_services = traceable(
                 };
             }
 
-            // Форматируем услуги для отображения
-            const formattedServices = result.data.services.map((service: any) => ({
+            const responseData = result.data;
+
+            const servicesList =(responseData.services || []).map((service: any) => ({
                 id: service.id,
                 title: service.title,
+                category_id: service.category_id,
                 price_min: service.price_min,
                 price_max: service.price_max,
-                duration: service.duration,
-                category: service.category_id,
-                description: service.comment
-            }));
+            }))
 
-            logger.info(`Получено услуг: ${formattedServices.length}`, {
-                branch_id: params.branch_id
-            });
 
+            const categories = (responseData.category || []).map((category: any) => ({
+                id: category.id,
+                title: category.title
+            }))
+            logger.info(`Найдено servicesList ${servicesList.length} + categories ${categories.length} `);
             return {
-                success: true,
-                message: `Найдено ${formattedServices.length} услуг`,
-                services: formattedServices,
-                branch_id: params.branch_id
+                servicesList,
+                categories,
             };
 
         } catch (error) {
             logger.error("Ошибка получения услуг", error as Error);
             return {
                 success: false,
-                error: "Не удалось получить список услуг. Попробуйте позже."
+                error: "Не удалось получить список услуг. Попробуйте позже.",
+                details: error instanceof Error ? error.message : "Unknown error"
             };
         }
     }
@@ -393,9 +380,11 @@ export const get_masters = traceable(
         logger.debug("Получение мастеров филиала", params);
 
         try {
-            let endpoint = `/company/${params.branch_id}/staff`;
+            let endpoint = `/book_staff/${params.branch_id}`;
             if (params.service_id) {
-                endpoint += `?service_id=${params.service_id}`;
+                const query = new URLSearchParams();
+                query.append("service_ids[]", params.service_id.toString());
+                endpoint += `?${query.toString()}`;
             }
 
             const result = await yclientsAPI.makeRequest(endpoint);
@@ -413,9 +402,7 @@ export const get_masters = traceable(
                 name: master.name,
                 specialization: master.specialization,
                 rating: master.rating,
-                avatar: master.avatar,
                 experience_years: master.experience_years,
-                services: master.services?.map((s: any) => s.title) || []
             }));
 
             logger.info(`Получено мастеров: ${formattedMasters.length}`, {
@@ -480,7 +467,8 @@ export const connect_operator = traceable(
 export const get_booking_details = traceable(
     async (context: EnhancedState, params: {
         booking_id: number;
-    }) => {
+    }) =>
+    {
         const logger = LoggerFactory.create("get_booking_details");
         logger.debug("Получение деталей записи", params);
 
@@ -533,7 +521,6 @@ export const get_booking_details = traceable(
     }
 );
 
-// Функция для обновления записи (перенос времени)
 export const update_booking = traceable(
     async (context: EnhancedState, params: {
         booking_id: number;
@@ -541,7 +528,8 @@ export const update_booking = traceable(
         new_master_id?: number;
         new_services?: number[];
         comment?: string;
-    }) => {
+    }) =>
+    {
         const logger = LoggerFactory.create("update_booking");
         logger.debug("Обновление записи", params);
 
@@ -596,7 +584,6 @@ export const update_booking = traceable(
     }
 );
 
-// Функция для получения статистики филиала
 export const get_branch_stats = traceable(
     async (context: EnhancedState, params: {
         branch_id: number;
@@ -655,59 +642,6 @@ export const get_branch_stats = traceable(
 );
 
 // Вспомогательные функции
-
-// Поиск или создание клиента
-async function findOrCreateClient(phone: string, name: string): Promise<{
-    success: boolean;
-    client_id?: number;
-    error?: string;
-}> {
-    const logger = LoggerFactory.create("findOrCreateClient");
-
-    try {
-        const normalizedPhone = normalizePhoneNumber(phone);
-
-        // Сначала ищем существующего клиента
-        const searchResult = await yclientsAPI.makeRequest(`/clients?phone=${normalizedPhone}`);
-
-        if (searchResult.success && searchResult.data?.length > 0) {
-            logger.info("Клиент найден", { client_id: searchResult.data[0].id, phone: normalizedPhone });
-            return {
-                success: true,
-                client_id: searchResult.data[0].id
-            };
-        }
-
-        // Если клиент не найден, создаем нового
-        const createResult = await yclientsAPI.makeRequest('/client', 'POST', {
-            name: name,
-            phone: normalizedPhone,
-            email: "", // Опционально
-            birthday: "", // Опционально
-            comment: "Создан через бота администратора"
-        });
-
-        if (!createResult.success) {
-            return {
-                success: false,
-                error: createResult.meta?.message || "Не удалось создать клиента"
-            };
-        }
-
-        logger.info("Клиент создан", { client_id: createResult.data.id, phone: normalizedPhone });
-        return {
-            success: true,
-            client_id: createResult.data.id
-        };
-
-    } catch (error) {
-        logger.error("Ошибка поиска/создания клиента", error as Error);
-        return {
-            success: false,
-            error: "Ошибка при работе с данными клиента"
-        };
-    }
-}
 
 // Нормализация номера телефона
 function normalizePhoneNumber(phone: string): string {

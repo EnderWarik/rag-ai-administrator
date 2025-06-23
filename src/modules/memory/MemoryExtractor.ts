@@ -41,6 +41,7 @@ export class MemoryExtractor implements IMemoryExtractor {
 - Общие фразы вежливости
 - Технические сообщения
 
+НЕ ИСПОЛЬЗУЙ MARKDOWN РАЗМЕТКУ ДЛЯ ОТВЕТА, ТОЛЬКО ФОРМАТ JSON
 Формат ответа: JSON массив объектов с полями:
 {
   "fact": "конкретный факт о пользователе",
@@ -57,7 +58,7 @@ export class MemoryExtractor implements IMemoryExtractor {
             ]);
 
             const content = response.content as string;
-
+            this.logger.info("AI EXTRACT", response.content);
             try {
                 const extractedFacts = JSON.parse(content);
 
