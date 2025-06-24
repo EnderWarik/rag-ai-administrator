@@ -85,6 +85,27 @@ export class GraphController {
         this.graphPromise = this.buildAndCompileGraph();
     }
 
+    private isToolCall(response: any): boolean {
+
+        if (response.tool_calls && response.tool_calls.length > 0) {
+            return true;
+        }
+
+
+        if (response.additional_kwargs?.tool_calls) {
+            return true;
+        }
+
+
+        if (response.content && Array.isArray(response.content)) {
+            return response.content.some((item: any) =>
+                item.type === 'tool_use' ||
+                item.type === 'function_call'
+            );
+        }
+
+        return false;
+    }
     getGraphPromise(): Promise<any> {
         return this.graphPromise;
     }
@@ -191,7 +212,7 @@ export class GraphController {
                     const shouldSummarize = this.memoryConfig.summary.enabled &&
                         messages.length >= this.memoryConfig.shortTerm.summaryTrigger;
 
-                    if (response.content) {
+                    if (response.content && !this.isToolCall(response)) {
                         await this.memoryManager.saveMessage(
                             state.userId,
                             state.platform,

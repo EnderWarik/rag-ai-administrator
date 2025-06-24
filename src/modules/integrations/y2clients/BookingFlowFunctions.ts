@@ -11,6 +11,7 @@ import {BRANCHES} from "@/modules/integrations/y2clients/sync-data/constants";
 import {DIContainer} from "@/modules/di/DIContainer";
 import {AIDateParserService} from "@/modules/integrations/y2clients/AIDateParserService";
 import * as console from "node:console";
+import {AdvancedRescheduleAnalyzer} from "@/modules/integrations/y2clients/AdvancedRescheduleAnalyzer";
 
 //todo: вынести настройку контекста в конфиг
 export const select_branch = async (context: EnhancedState, params: {
@@ -38,7 +39,6 @@ export const select_branch = async (context: EnhancedState, params: {
 
             let parseResult= await selectionParser.parseBranchSelection(userInput.toString(), BRANCHES, conversationContext);
 
-
             if (!parseResult.success || !parseResult.selectedId) {
                 selectedBranchId = params.branch_id
             }
@@ -56,7 +56,6 @@ export const select_branch = async (context: EnhancedState, params: {
                 available_branches: BRANCHES
             };
         }
-
         const branch = await cacheService.getBranchById(selectedBranchId);
         if (!branch) {
             return {
@@ -121,6 +120,7 @@ export const select_category = async (context: EnhancedState, params: {
         const selectionParser = DIContainer.get<SelectionParserService>(SelectionParserService);
 
         const bookingContext = await contextService.getContext(context.userId);
+        console.log("bookingContext", bookingContext)
         if (!bookingContext?.branchId) {
             return {
                 success: false,
@@ -233,6 +233,7 @@ export const select_service = async (context: EnhancedState, params: {
 
         // Получаем текущий контекст
         const bookingContext = await contextService.getContext(context.userId);
+        console.log("bookingContext", bookingContext)
         if (!bookingContext?.branchId || !bookingContext?.categoryId) {
             return {
                 success: false,
@@ -327,7 +328,7 @@ export const select_service = async (context: EnhancedState, params: {
             .join('\n');
         return {
             success: true,
-            message: `Выбрана услуга: ${service.title}\n💰 Цена: ${priceRange}\n⏰ Длительность: ${service.duration} мин\n\nВыберите мастера:\n${formattedStaffString}`,
+            message: `Выбрана услуга: ${service.title}\n💰 Цена: ${priceRange}\n⏰ Длительность: ${service.duration/60} мин\n\nВыберите мастера:\n${formattedStaffString}`,
             next_step: "select_staff"
         };
 
@@ -351,6 +352,7 @@ export const select_staff = async (context: EnhancedState, params: {
         const selectionParser = DIContainer.get<SelectionParserService>(SelectionParserService);
 
         const bookingContext = await contextService.getContext(context.userId);
+        console.log("bookingContext", bookingContext)
         if (!bookingContext?.serviceId || !bookingContext?.branchId) {
             return {
                 success: false,
@@ -482,7 +484,7 @@ export const get_available_times = async (context: EnhancedState, params: {
         const parsedDate = parsedDateResult.date;
 
         const today = new Date();
-        today.setHours(0, 0, 0, 0);
+        today.setHours(3, 0, 0, 0);
 
         if (parsedDate < today) {
             return {
@@ -814,154 +816,6 @@ export const book_appointment = async (context: EnhancedState, params: {
     }
 }
 
-// Дополнительные функции для отладки и работы с существующими записями
-
-// Получение контекста для проверки состояния
-export const get_booking_status = async (context: EnhancedState) => {
-    const logger = LoggerFactory.create("get_booking_status");
-
-    try {
-        const contextService = DIContainer.get<BookingContextService>(BookingContextService);
-        const cacheService = DIContainer.get<JsonCacheService>(JsonCacheService);
-
-        const bookingContext = await contextService.getContext(context.userId);
-
-        console.log(1, bookingContext)
-        if (!bookingContext) {
-            return {
-                success: true,
-                message: "Процесс записи не начат. Выберите филиал для начала записи:",
-                stage: "not_started",
-                available_branches: [
-                    { id: 490462, name: "Cherry Town Спортивная" },
-                    { id: 490480, name: "Cherry Town Семёновская" },
-                    { id: 307277, name: "Cherry Town ВДНХ" },
-                    { id: 1081321, name: "Cherry Town Пушкинская" }
-                ]
-            };
-        }
-
-        let statusMessage = "Текущий статус записи:\n";
-        let contextInfo: any = {
-            stage: bookingContext.stage
-        };
-
-        // Собираем информацию о выбранных элементах
-        if (bookingContext.branchId) {
-            const branch = await cacheService.getBranchById(bookingContext.branchId);
-            if (branch) {
-                statusMessage += `🏢 Филиал: ${branch.name}\n`;
-                contextInfo.branch = { id: branch.id, name: branch.name };
-            }
-        }
-
-        if (bookingContext.categoryId && bookingContext.branchId) {
-            const categoryName = await cacheService.getCategoryName(bookingContext.branchId, bookingContext.categoryId);
-            statusMessage += `📂 Категория: ${categoryName}\n`;
-            contextInfo.category = { id: bookingContext.categoryId, name: categoryName };
-        }
-
-        if (bookingContext.serviceId && bookingContext.branchId) {
-            const service = await cacheService.getServiceById(bookingContext.branchId, bookingContext.serviceId);
-            if (service) {
-                statusMessage += `💼 Услуга: ${service.title}\n`;
-                contextInfo.service = { id: service.id, name: service.title };
-            }
-        }
-
-        if (bookingContext.staffId && bookingContext.branchId && bookingContext.serviceId) {
-            const staff = await cacheService.getStaffById(
-                bookingContext.branchId,
-                bookingContext.serviceId,
-                bookingContext.staffId
-            );
-            if (staff) {
-                statusMessage += `👩‍💼 Мастер: ${staff.name}\n`;
-                contextInfo.staff = { id: staff.id, name: staff.name };
-            }
-        }
-
-        if (bookingContext.selectedDate) {
-            statusMessage += `📅 Дата: ${formatDateForUser(bookingContext.selectedDate)}\n`;
-            contextInfo.date = {
-                date: bookingContext.selectedDate.toISOString().split('T')[0],
-                formatted: formatDateForUser(bookingContext.selectedDate)
-            };
-        }
-
-        if (bookingContext.selectedTime) {
-            statusMessage += `⏰ Время: ${formatTimeForUser(bookingContext.selectedTime)}\n`;
-            contextInfo.time = {
-                time: bookingContext.selectedTime,
-                formatted: formatTimeForUser(bookingContext.selectedTime)
-            };
-        }
-
-        // Определяем следующий шаг
-        let nextStep = "";
-        switch (bookingContext.stage) {
-            case 'selecting_category':
-                nextStep = "Выберите категорию услуг";
-                break;
-            case 'selecting_service':
-                nextStep = "Выберите услугу";
-                break;
-            case 'selecting_staff':
-                nextStep = "Выберите мастера";
-                break;
-            case 'ready_for_date':
-                nextStep = "Укажите желаемую дату";
-                break;
-            case 'selecting_time':
-                nextStep = "Выберите время из доступных слотов";
-                break;
-            case 'ready_for_booking':
-                nextStep = "Укажите данные для записи (имя, телефон)";
-                break;
-            default:
-                nextStep = "Продолжите процесс записи";
-        }
-
-        statusMessage += `\n${nextStep}`;
-
-        return {
-            success: true,
-            message: statusMessage,
-            context: contextInfo,
-            stage: bookingContext.stage,
-            next_step: nextStep
-        };
-
-    } catch (error) {
-        logger.error("Ошибка получения статуса", error as Error);
-        return {
-            success: false,
-            error: "Не удалось получить статус записи."
-        };
-    }
-}
-
-// Очистка контекста записи
-export const clear_booking = async (context: EnhancedState) => {
-    const logger = LoggerFactory.create("clear_booking");
-
-    try {
-        const contextService = DIContainer.get<BookingContextService>(BookingContextService);
-        await contextService.clearContext(context.userId);
-
-        return {
-            success: true,
-            message: "Процесс записи сброшен. Можете начать заново, выбрав филиал."
-        };
-
-    } catch (error) {
-        logger.error("Ошибка очистки записи", error as Error);
-        return {
-            success: false,
-            error: "Не удалось сбросить процесс записи."
-        };
-    }
-}
 
 function formatDateForUser(date: Date): string {
     const options: Intl.DateTimeFormatOptions = {
@@ -990,6 +844,949 @@ function normalizePhoneNumber(phone: string): string {
     return phone;
 }
 
+
+interface ClientBooking {
+    id: number;
+    company_id: number;
+    staff_id: number;
+    datetime: string;
+    date: string;
+    services: Array<{
+        id: number;
+        title: string;
+        cost: number;
+    }>;
+    staff: {
+        id: number;
+        name: string;
+        specialization: string;
+    };
+    client: {
+        id: number;
+        name: string;
+        phone: string;
+    };
+    seance_length: number;
+    confirmed: number;
+    deleted: boolean;
+}
+
+interface YClientsClient {
+    id: number;
+    name: string;
+    phone: string;
+    email: string;
+}
+
+export const fetchClientBookingsRaw = async (clientPhone: string, dateFrom?: string, dateTo?: string): Promise<{
+    success: true;
+    bookings: ClientBooking[];
+} | {
+    success: false;
+    error: string;
+}> => {
+    const logger = LoggerFactory.create("fetchClientBookingsRaw");
+    const yclientsAPI = DIContainer.get<YClientsAPI>(YClientsAPI);
+
+    const normalizedPhone = normalizePhoneNumber(clientPhone);
+    const phoneForSearch = normalizedPhone.replace('+7', '7').replace('+', '');
+
+    const branches = [490462, 490480, 307277, 1081321];
+    const foundClients: { client: YClientsClient; branchId: number }[] = [];
+
+    for (const branchId of branches) {
+        try {
+            const clientSearchResult = await yclientsAPI.makeRequest(
+                `/clients/${branchId}?phone=${phoneForSearch}&count=10&page=1`
+            );
+
+            if (clientSearchResult.success && clientSearchResult.data?.length > 0) {
+                clientSearchResult.data.forEach((client: YClientsClient) => {
+                    foundClients.push({ client, branchId });
+                });
+            }
+        } catch (error) {
+            logger.warn(`Ошибка поиска в филиале ${branchId}`, error as Error);
+        }
+    }
+
+    if (foundClients.length === 0) {
+        return {
+            success: false,
+            error: `По номеру ${clientPhone} записи не найдены. Возможно, Вы еще не записывались к нам или указали неверный номер.`
+        };
+    }
+
+    const allBookings: ClientBooking[] = [];
+
+    for (const { client, branchId } of foundClients) {
+        let url = `/records/${branchId}?client_id=${client.id}`;
+        if (dateFrom) url += `&start_date=${dateFrom}`;
+        if (dateTo) url += `&end_date=${dateTo}`;
+
+        try {
+            const res = await yclientsAPI.makeRequest(url);
+            if (res.success && res.data?.length > 0) {
+                allBookings.push(...res.data);
+            }
+        } catch (e) {
+            logger.warn(`Ошибка получения записей клиента ${client.id} в филиале ${branchId}`, e as Error);
+        }
+    }
+
+    return {
+        success: true,
+        bookings: allBookings
+    };
+};
+
+export const get_client_bookings = async (context: EnhancedState, params: {
+    client_phone: string;
+    date_from?: string;
+    date_to?: string;
+}) => {
+    const logger = LoggerFactory.create("get_client_bookings");
+
+    try {
+        const cacheService = DIContainer.get<JsonCacheService>(JsonCacheService);
+
+        const fetchResult = await fetchClientBookingsRaw(params.client_phone, params.date_from, params.date_to);
+
+        if (!fetchResult.success) {
+            return {
+                success: false,
+                error: fetchResult.error
+            };
+        }
+
+        const bookings = fetchResult.bookings;
+
+        if (bookings.length === 0) {
+            return {
+                success: true,
+                message: `У Вас пока нет записей${params.date_from ? ' в указанном периоде' : ''}.`,
+                bookings: []
+            };
+        }
+
+        const formattedBookings = await Promise.all(
+            bookings.map(async (booking) => {
+                const bookingDate = new Date(booking.datetime);
+                const branch = await cacheService.getBranchById(booking.company_id);
+
+                return {
+                    id: booking.id,
+                    branch_id: booking.company_id,
+                    branch_name: branch?.name,
+                    date: formatDateForUser(bookingDate),
+                    time: formatTimeForUser(booking.datetime.split('T')[1]),
+                    master_name: booking.staff.name,
+                    master_id: booking.staff.id,
+                    services: booking.services.map(service => ({
+                        id: service.id,
+                        title: service.title,
+                        cost: service.cost
+                    })),
+                    total_cost: booking.services.reduce((sum, s) => sum + s.cost, 0),
+                    duration: Math.floor(booking.seance_length / 60),
+                };
+            })
+        );
+
+        let message = `Вот Ваши записи:\n\n`;
+
+        formattedBookings.forEach((booking, index) => {
+            const services = booking.services.map(s => s.title).join(', ');
+            message += `${index + 1}. ${booking.date} в ${booking.time}\n`;
+            message += `   ${services}\n`;
+            message += `   Мастер: ${booking.master_name}\n`;
+            message += `   Филиал: ${booking.branch_name}\n\n`;
+        });
+
+        return {
+            success: true,
+            message,
+        };
+
+    } catch (error) {
+        logger.error("Ошибка получения записей клиента", error as Error);
+        return {
+            success: false,
+            error: "Не удалось найти записи. Попробуйте позже или обратитесь к администратору."
+        };
+    }
+};
+
+export const selectBookingIdFromInput = async (
+    userInput: string | null,
+    bookings: {
+        id: number;
+        branch_name?: string;
+        date: string;
+        time: string;
+        master_name: string;
+        services: { id: number; title: string; cost: number }[];
+    }[],
+    context: EnhancedState
+): Promise<number | null> => {
+    if (!userInput) return null;
+
+    const selectionParser = DIContainer.get<SelectionParserService>(SelectionParserService);
+
+    const bookingsForParsing = bookings.map((booking) => ({
+        id: booking.id,
+        title: booking.services.map(s => s.title).join(', '),
+        description: `TIME: ${booking.date} в ${booking.time}\nМастер: ${booking.master_name}\nФилиал: ${booking.branch_name}`
+    }));
+
+    const conversationContext: ConversationContext = {
+        lastBotMessage: context.messages.findLast(it => it.getType() === "human")?.content?.toString() || "",
+        lastUserMessage: userInput.toString(),
+        messageHistory: context.messages.slice(-6),
+    };
+
+    const parseResult = await selectionParser.parseServiceSelection(
+        userInput.toString(),
+        bookingsForParsing,
+        conversationContext
+    );
+
+    return parseResult.success && parseResult.selectedId
+        ? parseResult.selectedId
+        : null;
+};
+
+export const cancel_booking = async (context: EnhancedState, params: {
+    booking_id: number;
+    client_phone: string;
+    reason?: string;
+}) => {
+    const logger = LoggerFactory.create("cancel_booking");
+
+    try {
+        const yclientsAPI = DIContainer.get<YClientsAPI>(YClientsAPI);
+        const userInput = context?.currentHumanMessage?.content;
+
+        // Сначала получаем информацию о записи для валидации
+        const clientBookingsResult = await fetchClientBookingsRaw(params.client_phone);
+
+        if (!clientBookingsResult.success || !clientBookingsResult.bookings) {
+            return {
+                success: false,
+                error: "Не удалось найти Ваши записи для отмены"
+            };
+        }
+
+        const cacheService = DIContainer.get<JsonCacheService>(JsonCacheService);
+        const formattedBookings = await Promise.all(
+            clientBookingsResult.bookings.map(async (booking) => {
+                const bookingDate = new Date(booking.datetime);
+                const branch = await cacheService.getBranchById(booking.company_id);
+
+                return {
+                    id: booking.id,
+                    branch_id: booking.company_id,
+                    branch_name: branch?.name,
+                    date: formatDateForUser(bookingDate),
+                    time: formatTimeForUser(booking.datetime.split('T')[1]),
+                    master_name: booking.staff.name,
+                    master_id: booking.staff.id,
+                    services: booking.services.map(service => ({
+                        id: service.id,
+                        title: service.title,
+                        cost: service.cost
+                    })),
+                    duration: Math.floor(booking.seance_length / 60),
+                    clientId: booking.client.id,
+                };
+            })
+        );
+
+
+        let selectedCanselBookingId: number | null = await selectBookingIdFromInput(
+            userInput,
+            formattedBookings,
+            context
+        );
+
+        if (!selectedCanselBookingId) {
+            selectedCanselBookingId = params.booking_id;
+        }
+
+        const bookingToCancel = formattedBookings.find(
+            booking => booking.id === selectedCanselBookingId
+        );
+
+
+        if(!bookingToCancel) {
+            return {
+                success: false,
+                error: "Не удалось найти выбранную запись"
+            };
+        }
+
+        const cancelResult = await yclientsAPI.makeRequest(
+            `/record/${bookingToCancel.branch_id}/${selectedCanselBookingId}?client_id=${bookingToCancel.clientId}`,
+            'DELETE'
+        );
+
+        if (!cancelResult.success) {
+            return {
+                success: false,
+                error: cancelResult.meta?.message || "Не удалось отменить запись. Обратитесь к администратору."
+            };
+        }
+
+        logger.info("Запись отменена", {
+            booking_id: params.booking_id,
+            client_phone: params.client_phone,
+            reason: params.reason
+        });
+
+        const services = bookingToCancel.services.map(s => s.title).join(', ');
+
+        return {
+            success: true,
+            message: "✅ Запись отменена успешно!"
+        };
+
+    } catch (error) {
+        logger.error("Ошибка отмены записи", error as Error);
+        return {
+            success: false,
+            error: "Не удалось отменить запись. Обратитесь к администратору."
+        };
+    }
+};
+
+
+export const update_booking = async (context: EnhancedState, params: {
+    booking_id: number;
+    client_phone: string;
+    new_datetime: string;
+    comment?: string;
+}) => {
+    const logger = LoggerFactory.create("update_booking");
+
+    try {
+        const yclientsAPI = DIContainer.get<YClientsAPI>(YClientsAPI);
+        const cacheService = DIContainer.get<JsonCacheService>(JsonCacheService);
+        const dateParser = DIContainer.get<AIDateParserService>(AIDateParserService);
+
+        // Получаем сырые данные о записях клиента
+        const clientBookingsResult = await fetchClientBookingsRaw(params.client_phone);
+        const userInput = context?.currentHumanMessage?.content;
+
+        if (!clientBookingsResult.success || !clientBookingsResult.bookings) {
+            return {
+                success: false,
+                error: "Не удалось найти Ваши записи"
+            };
+        }
+
+        // Форматируем записи для работы
+        const formattedBookings = await Promise.all(
+            clientBookingsResult.bookings.map(async (booking) => {
+                const bookingDate = new Date(booking.datetime);
+                const branch = await cacheService.getBranchById(booking.company_id);
+
+                return {
+                    id: booking.id,
+                    branch_id: booking.company_id,
+                    branch_name: branch?.name || 'Неизвестный филиал',
+                    date: formatDateForUser(bookingDate),
+                    time: formatTimeForUser(booking.datetime.split('T')[1]),
+                    datetime: booking.datetime,
+                    master_name: booking.staff.name,
+                    master_id: booking.staff.id,
+                    services: booking.services.map(service => ({
+                        id: service.id,
+                        title: service.title,
+                        cost: service.cost
+                    })),
+                    total_cost: booking.services.reduce((sum, service) => sum + service.cost, 0),
+                    duration: Math.floor(booking.seance_length / 60),
+                    seance_length: booking.seance_length,
+                    clientId: booking.client.id,
+                    client_name: booking.client.name,
+                    is_past: bookingDate < new Date(),
+                    can_reschedule: bookingDate > new Date(Date.now() + 24 * 60 * 60 * 1000)
+                };
+            })
+        );
+
+        // Определяем ID записи для обновления с помощью ИИ-парсинга
+        let selectedBookingId: number | null = null;
+
+        if (userInput) {
+            selectedBookingId = await selectBookingIdFromInput(
+                userInput,
+                formattedBookings,
+                context
+            );
+        }
+
+        if (!selectedBookingId) {
+            selectedBookingId = params.booking_id
+        }
+
+        const currentBooking = formattedBookings.find(
+            booking => booking.id === selectedBookingId
+        );
+
+        if (!currentBooking) {
+            return {
+                success: false,
+                error: "Запись не найдена"
+            };
+        }
+
+        if (currentBooking.is_past) {
+            return {
+                success: false,
+                error: "Нельзя изменить прошедшую запись"
+            };
+        }
+
+        const parsedResult = await dateParser.parseDateAndTime(
+            params.new_datetime,
+            currentBooking.datetime
+        );
+
+        logger.debug("Результат парсинга даты и времени:", parsedResult);
+
+        if (!parsedResult.success || !parsedResult.datetime) {
+            return {
+                success: false,
+                error: parsedResult.error || "Не удалось понять новое время для переноса. Попробуйте формат: 'завтра в 15:30' или '15:30'"
+            };
+        }
+
+        const finalDateTime = parsedResult.datetime;
+
+        if (!finalDateTime) {
+            return {
+                success: false,
+                error: "Не указано новое время для переноса"
+            };
+        }
+
+        const updateData = {
+            staff_id: currentBooking.master_id, // Мастер остается тот же
+            datetime: finalDateTime,
+            client: {
+                phone: params.client_phone.replace('+', ''),
+                name: currentBooking.client_name
+            },
+            services: currentBooking.services.map(service => ({
+                id: service.id
+            })),
+            seance_length: currentBooking.seance_length
+        };
+
+
+        const updateResult = await yclientsAPI.makeRequest(
+            `/record/${currentBooking.branch_id}/${selectedBookingId}?client_id=${currentBooking.clientId}`,
+            'PUT',
+            updateData
+        );
+
+        if (!updateResult.success) {
+            return {
+                success: false,
+                error: updateResult.meta?.message || "Не удалось перенести запись. Возможно, выбранное время уже занято."
+            };
+        }
+
+        logger.info("Запись перенесена", {
+            booking_id: selectedBookingId,
+            old_datetime: currentBooking.datetime,
+            new_datetime: finalDateTime,
+            master_id: currentBooking.master_id
+        });
+
+        const services = currentBooking.services.map(s => s.title).join(', ');
+        const newDate = formatDateForUser(new Date(finalDateTime));
+        const newTime = formatTimeForUser(finalDateTime.split('T')[1]);
+
+        // Создаем понятное сообщение об изменениях
+        let changeMessage = '';
+        if (newDate === currentBooking.date) {
+            changeMessage = `⏰ Время изменено: ${currentBooking.time} → ${newTime}`;
+        } else {
+            changeMessage = `📅 Дата и время изменены: ${currentBooking.date} ${currentBooking.time} → ${newDate} ${newTime}`;
+        }
+
+        return {
+            success: true,
+            message: `✅ Запись успешно перенесена!
+
+${changeMessage}
+
+📋 Обновленная запись:
+📅 ${newDate} в ${newTime}
+💼 ${services}
+👩‍💼 Мастер: ${currentBooking.master_name}
+🏢 Филиал: ${currentBooking.branch_name}
+💰 Стоимость: ${currentBooking.total_cost}₽
+
+Ждем Вас! 😊`,
+            updated_booking: {
+                id: selectedBookingId,
+                old_date: currentBooking.date,
+                old_time: currentBooking.time,
+                new_date: newDate,
+                new_time: newTime,
+                master_name: currentBooking.master_name,
+                services: currentBooking.services,
+                branch_name: currentBooking.branch_name
+            }
+        };
+
+    } catch (error) {
+        logger.error("Ошибка переноса записи", error as Error);
+        return {
+            success: false,
+            error: "Не удалось перенести запись. Обратитесь к администратору."
+        };
+    }
+};
+
+function extractTimeFromInput(userInput: string): string | undefined {
+    const timePatterns = [
+        /\b(\d{1,2}):(\d{2})\b/,     // 14:30, 9:15
+        /\b(\d{1,2})\.(\d{2})\b/,    // 14.30, 9.15
+        /\b(\d{1,2})\s*:\s*(\d{2})\b/, // 14 : 30
+        /в\s*(\d{1,2}):(\d{2})/,     // в 14:30
+        /на\s*(\d{1,2}):(\d{2})/,    // на 14:30
+    ];
+
+    for (const pattern of timePatterns) {
+        const match = userInput.match(pattern);
+        if (match) {
+            const hours = parseInt(match[1]);
+            const minutes = parseInt(match[2]);
+
+            if (hours >= 0 && hours <= 23 && minutes >= 0 && minutes <= 59) {
+                return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
+            }
+        }
+    }
+
+    return undefined;
+}
+
+export const get_available_times_for_reschedule = async (context: EnhancedState, params: {
+    booking_id: number;
+    client_phone: string;
+    new_date_input: string;
+    keep_master: boolean;
+}) => {
+    const logger = LoggerFactory.create("get_smart_available_times_for_reschedule");
+
+    try {
+        const dateParser = DIContainer.get<AIDateParserService>(AIDateParserService);
+
+        // Получаем информацию о текущей записи
+        const clientBookingsResult = await fetchClientBookingsRaw(params.client_phone);
+        const userInput = context?.currentHumanMessage?.content;
+
+        if (!clientBookingsResult.success || !clientBookingsResult.bookings) {
+            return {
+                success: false,
+                error: "Не удалось найти Ваши записи"
+            };
+        }
+
+        const formattedBookings = await Promise.all(
+            clientBookingsResult.bookings.map(async (booking) => {
+                const bookingDate = new Date(booking.datetime);
+                const cacheService = DIContainer.get<JsonCacheService>(JsonCacheService);
+                const branch = await cacheService.getBranchById(booking.company_id);
+
+                return {
+                    id: booking.id,
+                    branch_id: booking.company_id,
+                    branch_name: branch?.name,
+                    date: formatDateForUser(bookingDate),
+                    time: formatTimeForUser(booking.datetime.split('T')[1]),
+                    datetime: booking.datetime,
+                    master_name: booking.staff.name,
+                    master_id: booking.staff.id,
+                    services: booking.services.map(service => ({
+                        id: service.id,
+                        title: service.title,
+                        cost: service.cost
+                    })),
+                    duration: Math.floor(booking.seance_length / 60),
+                    seance_length: booking.seance_length,
+                    clientId: booking.client.id,
+                };
+            })
+        );
+
+        let selectedBookingId: number | null = await selectBookingIdFromInput(
+            userInput,
+            formattedBookings,
+            context
+        );
+
+        if (!selectedBookingId) {
+            selectedBookingId = params.booking_id;
+        }
+
+        const currentBooking = formattedBookings.find(
+            booking => booking.id === selectedBookingId
+        );
+
+        if (!currentBooking) {
+            return {
+                success: false,
+                error: "Запись не найдена"
+            };
+        }
+
+        const parsedDateResult = await dateParser.parseDate(params.new_date_input);
+
+        if (!parsedDateResult.success || !parsedDateResult.date) {
+            return {
+                success: false,
+                error: `Не удалось понять дату "${params.new_date_input}". Попробуйте: "завтра", "понедельник" или "25 июня"`
+            };
+        }
+
+        const newDate = parsedDateResult.date;
+        const today = new Date();
+        today.setHours(3, 0, 0, 0);
+
+        if (newDate < today) {
+            return {
+                success: false,
+                error: "Нельзя перенести на прошедшую дату"
+            };
+        }
+
+        const targetDate = newDate.toISOString().split('T')[0];
+
+        // Определяем мастеров для анализа
+        let staffIds: number[] = [];
+        if (params.keep_master !== false) {
+            staffIds = [currentBooking.master_id];
+        } else {
+            const cacheService = DIContainer.get<JsonCacheService>(JsonCacheService);
+            const allStaff = await cacheService.getStaffForService(
+                currentBooking.branch_id,
+                currentBooking.services[0].id
+            );
+            staffIds = allStaff.map(staff => staff.id);
+        }
+
+        // Используем продвинутый анализатор
+        const analyzer = new AdvancedRescheduleAnalyzer();
+        const allAvailableSlots: Array<{
+            staff_id: number;
+            staff_name: string;
+            time: string;
+            formatted: string;
+            source: string;
+            explanation?: string;
+        }> = [];
+
+        let mainMessage: string | null = null; // Для хранения основного сообщения
+
+        for (const staffId of staffIds) {
+            const result = await analyzer.getAvailableTimesWithSimulation({
+                currentBooking,
+                targetDate,
+                staffId,
+                serviceDuration: currentBooking.duration,
+                requestedTime: userInput ? extractTimeFromInput(userInput) : undefined
+            });
+
+            if (result.success && result.availableSlots.length > 0) {
+                const cacheService = DIContainer.get<JsonCacheService>(JsonCacheService);
+                const staff = await cacheService.getStaffById(
+                    currentBooking.branch_id,
+                    currentBooking.services[0].id,
+                    staffId
+                );
+
+                if (staff) {
+                    const staffSlots = result.availableSlots.map(slot => ({
+                        staff_id: staffId,
+                        staff_name: staff.name,
+                        ...slot
+                    }));
+
+                    allAvailableSlots.push(...staffSlots);
+
+                    // Используем готовое сообщение из анализатора
+                    if (!mainMessage) {
+                        mainMessage = result.userFriendlyMessage;
+                    }
+                }
+            } else if (result.success && !mainMessage) {
+                // Сохраняем сообщение об отсутствии слотов
+                mainMessage = result.userFriendlyMessage;
+            }
+        }
+
+        // Если не нашли слотов ни у одного мастера
+        if (allAvailableSlots.length === 0) {
+            const masterText = params.keep_master !== false ?
+                `у мастера ${currentBooking.master_name}` :
+                'ни у одного мастера';
+
+            return {
+                success: true,
+                message: mainMessage || `На ${formatDateForUser(newDate)} нет свободного времени ${masterText}. Попробуйте другую дату или мастера.`,
+                no_slots: true,
+                requested_date: formatDateForUser(newDate),
+                can_reschedule: false
+            };
+        }
+
+        return {
+            success: true,
+            message: "Перенос возможен",
+            next_step: "update_booking"
+        };
+
+    } catch (error) {
+        logger.error("Ошибка умного поиска времени для переноса", error as Error);
+        return {
+            success: false,
+            error: "Не удалось найти доступное время. Попробуйте позже."
+        };
+    }
+};
+
+
+
+
+// Получение доступных мастеров для переноса записи
+// export const get_available_masters_for_reschedule = async (context: EnhancedState, params: {
+//     booking_id: number;
+//     client_phone: string;
+//     keep_datetime?: boolean;
+// }) =>
+// {
+//     const logger = LoggerFactory.create("get_available_masters_for_reschedule");
+//
+//     try {
+//         const yclientsAPI = DIContainer.get<YClientsAPI>(YClientsAPI);
+//         const cacheService = DIContainer.get<JsonCacheService>(JsonCacheService);
+//
+//         // Получаем информацию о текущей записи
+//         const clientBookingsResult = await get_client_bookings(context, {
+//             client_phone: params.client_phone
+//         });
+//
+//         if (!clientBookingsResult.success || !clientBookingsResult.bookings) {
+//             return {
+//                 success: false,
+//                 error: "Не удалось найти Ваши записи"
+//             };
+//         }
+//
+//         const currentBooking = clientBookingsResult.bookings.find(
+//             booking => booking.id === params.booking_id
+//         );
+//
+//         if (!currentBooking) {
+//             return {
+//                 success: false,
+//                 error: "Запись не найдена"
+//             };
+//         }
+//
+//         if (!currentBooking.can_reschedule) {
+//             return {
+//                 success: false,
+//                 error: "Запись нельзя перенести (слишком поздно)"
+//             };
+//         }
+//
+//         // Получаем всех мастеров для данной услуги
+//         const allStaff = await cacheService.getStaffForService(
+//             currentBooking.branch_id,
+//             currentBooking.services[0].id
+//         );
+//
+//         // Исключаем текущего мастера
+//         const otherStaff = allStaff.filter(staff => staff.id !== currentBooking.master_id);
+//
+//         if (otherStaff.length === 0) {
+//             return {
+//                 success: false,
+//                 error: "К сожалению, эту услугу выполняет только один мастер. Можно изменить только время записи."
+//             };
+//         }
+//
+//         let availableMasters: Array<{
+//             id: number;
+//             name: string;
+//             price: string;
+//             has_slots?: boolean;
+//             available_times?: string[];
+//         }> = [];
+//
+//         if (params.keep_datetime !== false) {
+//             // Проверяем доступность в то же время
+//             const currentDateTime = new Date(currentBooking.datetime);
+//             const targetDate = currentDateTime.toISOString().split('T')[0];
+//             const targetTime = currentDateTime.toTimeString().slice(0, 5);
+//
+//             for (const staff of otherStaff) {
+//                 try {
+//                     const endpoint = `/book_times/${currentBooking.branch_id}/${staff.id}/${targetDate}`;
+//                     const queryParams = new URLSearchParams();
+//                     queryParams.append('service_ids[]', currentBooking.services[0].id.toString());
+//
+//                     const result = await yclientsAPI.makeRequest(`${endpoint}?${queryParams}`);
+//
+//                     const hasTargetTime = result.success &&
+//                         result.data &&
+//                         result.data.some((slot: any) =>
+//                             slot.time === targetTime + ':00' && slot.available !== false
+//                         );
+//
+//                     availableMasters.push({
+//                         id: staff.id,
+//                         name: staff.name,
+//                         price: staff.price ? `${staff.price.min || staff.price.max}₽` : 'по запросу',
+//                         has_slots: hasTargetTime
+//                     });
+//                 } catch (error) {
+//                     logger.warn(`Ошибка проверки доступности мастера ${staff.id}`, error as Error);
+//                     availableMasters.push({
+//                         id: staff.id,
+//                         name: staff.name,
+//                         price: staff.price ? `${staff.price.min || staff.price.max}₽` : 'по запросу',
+//                         has_slots: false
+//                     });
+//                 }
+//             }
+//         } else {
+//             // Просто показываем всех доступных мастеров
+//             availableMasters = otherStaff.map(staff => ({
+//                 id: staff.id,
+//                 name: staff.name,
+//                 price: staff.price ? `${staff.price.min || staff.price.max}₽` : 'по запросу'
+//             }));
+//         }
+//
+//         let message = `Доступные мастера для Вашей услуги:\n\n`;
+//         message += `**Текущий мастер:** ${currentBooking.master_name}\n\n`;
+//         message += `**Другие мастера:**\n`;
+//
+//         availableMasters.forEach((master, index) => {
+//             message += `${index + 1}. 👩‍💼 ${master.name}\n`;
+//             message += `   💰 Цена: ${master.price}\n`;
+//
+//             if (params.keep_datetime !== false) {
+//                 const timeText = formatTimeForUser(currentBooking.datetime.split('T')[1]);
+//                 if (master.has_slots) {
+//                     message += `   ✅ Свободен в ${timeText}\n`;
+//                 } else {
+//                     message += `   ❌ Занят в ${timeText}\n`;
+//                 }
+//             }
+//
+//             message += `\n`;
+//         });
+//
+//         if (params.keep_datetime !== false) {
+//             const availableAtSameTime = availableMasters.filter(m => m.has_slots);
+//             if (availableAtSameTime.length === 0) {
+//                 message += `\n⚠️ К сожалению, в это же время никто не свободен. Выберите мастера и мы найдем свободное время.`;
+//             }
+//         }
+//
+//         return {
+//             success: true,
+//             message,
+//             available_masters: availableMasters,
+//             current_booking: currentBooking,
+//             can_keep_time: params.keep_datetime !== false,
+//             next_step: "update_booking"
+//         };
+//
+//     } catch (error) {
+//         logger.error("Ошибка поиска мастеров для переноса", error as Error);
+//         return {
+//             success: false,
+//             error: "Не удалось найти доступных мастеров. Попробуйте позже."
+//         };
+//     }
+// };
+
+
+
+// Функция соединения с оператором
+export const connect_operator = async (context: EnhancedState, params: {
+    reason: string;
+    urgency?: 'low' | 'medium' | 'high';
+    client_phone?: string;
+}) =>
+{
+    const logger = LoggerFactory.create("connect_operator");
+
+    try {
+        const urgencyTexts = {
+            low: 'Обычный запрос',
+            medium: 'Средней важности',
+            high: 'Срочный вопрос'
+        };
+
+        const urgencyLevel = params.urgency || 'medium';
+
+        logger.info("Запрос на соединение с оператором", {
+            reason: params.reason,
+            urgency: urgencyLevel,
+            client_phone: params.client_phone
+        });
+
+        // В реальной системе здесь должна быть логика создания тикета
+        // и уведомления управляющей
+
+        let message = `🔔 Ваш запрос передан управляющей!\n\n`;
+        message += `📋 **Причина обращения:** ${params.reason}\n`;
+        message += `⚡ **Приоритет:** ${urgencyTexts[urgencyLevel]}\n`;
+
+        if (params.client_phone) {
+            message += `📞 **Контактный телефон:** ${params.client_phone}\n`;
+        }
+
+        message += `\n⏱️ **Время ожидания:** до 15 минут\n`;
+        message += `💬 Управляющая свяжется с Вами в этом чате или по телефону.\n\n`;
+
+        if (urgencyLevel === 'high') {
+            message += `🚨 Из-за высокого приоритета Ваш запрос будет обработан в первую очередь.`;
+        } else {
+            message += `📝 А пока Вы ждете, можете продолжить пользоваться ботом для записи или просмотра услуг.`;
+        }
+
+        return {
+            success: true,
+            message,
+            operator_request: {
+                reason: params.reason,
+                urgency: urgencyLevel,
+                client_phone: params.client_phone,
+                timestamp: new Date().toISOString(),
+                status: 'pending'
+            }
+        };
+
+    } catch (error) {
+        logger.error("Ошибка соединения с оператором", error as Error);
+        return {
+            success: false,
+            error: "Не удалось передать запрос управляющей. Попробуйте позвонить напрямую: +7 (999) 123-45-67"
+        };
+    }
+};
 
 
 // Функция инициализации сервисов

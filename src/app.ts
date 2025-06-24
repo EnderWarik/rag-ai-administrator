@@ -37,10 +37,6 @@ import {TypingIndicatorManager} from "@/modules/adapters/telegram/TypingIndicato
 import {WhatsAppMessageHandler} from "@/modules/adapters/whatsapp/WhatsAppMessageHandler";
 import {WhatsAppAdapter} from "@/modules/adapters/whatsapp/WhatsAppAdapter";
 import {
-    cancel_booking, connect_operator,
-    create_booking,
-    get_available_slots, get_booking_details, get_branch_stats,
-    get_client_bookings, get_masters, get_services, update_booking,
     YClientsAPI
 } from "@/modules/integrations/y2clients/YClientsAPI";
 import {AIProviderFactory} from "@/modules/ai/AIProviderFactory";
@@ -48,9 +44,16 @@ import {YClientsDataFetcher} from "@/modules/integrations/y2clients/sync-data/YC
 import {JsonCacheService} from "@/modules/integrations/y2clients/sync-data/YClientsCacheService";
 import {
     book_appointment,
-    get_available_times,
+    cancel_booking, connect_operator, get_available_masters_for_reschedule,
+    get_available_times, get_available_times_for_reschedule, get_client_bookings,
     initializeBookingServices,
-    initializeCascadingServices, select_branch, select_category, select_service, select_staff
+    initializeCascadingServices,
+    select_booking_from_list,
+    select_branch,
+    select_category,
+    select_service,
+    select_staff,
+    update_booking
 } from "@/modules/integrations/y2clients/BookingFlowFunctions";
 import {BookingContextService} from "@/modules/db/services/booking/BookingContextService";
 import {SelectionParserService} from "@/modules/integrations/SelectionParserService";
@@ -151,7 +154,13 @@ async function main() {
         select_service,
         select_staff,
         get_available_times,
-        book_appointment
+        book_appointment,
+        cancel_booking,
+        get_client_bookings,
+        update_booking,
+        get_available_times_for_reschedule,
+        get_available_masters_for_reschedule,
+        connect_operator
     });
 
     const conversationService = new ConversationService();

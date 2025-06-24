@@ -60,7 +60,11 @@ export class MemoryExtractor implements IMemoryExtractor {
             const content = response.content as string;
             this.logger.info("AI EXTRACT", response.content);
             try {
-                const extractedFacts = JSON.parse(content);
+                let cleanedContent = content.trim();
+                if (cleanedContent.startsWith("```json")) {
+                    cleanedContent = cleanedContent.replace(/^```json/, '').replace(/```$/, '').trim();
+                }
+                const extractedFacts = JSON.parse(cleanedContent);
 
                 if (!Array.isArray(extractedFacts)) {
                     this.logger.warn('Memory extraction returned non-array result');

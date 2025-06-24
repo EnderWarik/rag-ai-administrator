@@ -61,10 +61,11 @@ export class SelectionParserService {
             }
 
             // Сначала пробуем простой парсинг
-            const simpleResult = this.parseSimpleSelection(userInput, options, conversationContext);
-            if (simpleResult && simpleResult.confidence >= 0.7) {
-                return simpleResult;
-            }
+            // const simpleResult = this.parseSimpleSelection(userInput, options, conversationContext);
+            // if (simpleResult && simpleResult.confidence >= 0.7) {
+            //     console.log("simpleResult", simpleResult)
+            //     return simpleResult;
+            // }
 
             // Если простой парсинг не сработал - используем ИИ с контекстом
             const systemPrompt = this.buildSystemPrompt(context);

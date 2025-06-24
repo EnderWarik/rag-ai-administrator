@@ -36,9 +36,14 @@ export class YClientsAPI {
                 ...(data && { body: JSON.stringify(data) })
             };
 
+
             this.logger.debug(`YClients API запрос: ${method} ${url}`, { data });
 
             const response = await fetch(url, options);
+
+            if (response.status === 204) {
+                return { success: true };
+            }
             const result = await response.json();
 
             if (!response.ok) {

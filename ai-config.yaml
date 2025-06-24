@@ -212,50 +212,58 @@ functions:
 
   # ФУНКЦИИ ДЛЯ РАБОТЫ С СУЩЕСТВУЮЩИМИ ЗАПИСЯМИ
 
+  # ФУНКЦИИ ДЛЯ РАБОТЫ С СУЩЕСТВУЮЩИМИ ЗАПИСЯМИ
+
   - name: get_client_bookings
-    description: Получить записи клиента по номеру телефона
+    description: Получить все записи клиента по номеру телефона - показать список предстоящих и прошлых записей
     enabled: true
     parameters:
       - name: client_phone
         type: string
-        description: Номер телефона клиента
+        description: Номер телефона клиента в любом формате
         required: true
       - name: date_from
         type: string
-        description: Дата начала поиска (опционально)
+        description: Дата начала поиска в формате YYYY-MM-DD (опционально)
         required: false
       - name: date_to
         type: string
-        description: Дата окончания поиска (опционально)
+        description: Дата окончания поиска в формате YYYY-MM-DD (опционально)
         required: false
     conditions:
       - type: keyword
-        value: ["моя запись", "мои записи", "проверить запись", "когда я записан", "найти запись"]
+        value: ["моя запись", "мои записи", "проверить запись", "когда я записан", "найти запись", "мои визиты", "посмотреть записи"]
         operator: contains
         score: 8
     examples:
       - "Проверить мою запись по номеру +79001234567"
       - "Когда я записан?"
+      - "Хочу посмотреть свои записи"
+
 
   - name: cancel_booking
-    description: Отменить существующую запись клиента
+    description: Отменить конкретную запись клиента по ID записи
     enabled: true
     parameters:
       - name: booking_id
         type: number
         description: ID записи для отмены
         required: true
+      - name: client_phone
+        type: string
+        description: Номер телефона клиента для подтверждения
+        required: true
       - name: reason
         type: string
-        description: Причина отмены
+        description: Причина отмены (опционально)
         required: false
     conditions:
       - type: keyword
-        value: ["отменить запись", "отмена", "не смогу прийти", "отменяю"]
+        value: ["отменить запись", "отмена", "не смогу прийти", "отменяю", "удалить запись"]
         operator: contains
-        score: 9
+        score: 10
     examples:
-      - "Хочу отменить запись"
+      - "Отменить запись номер 123456"
       - "Не смогу прийти завтра"
 
   - name: update_booking
@@ -266,29 +274,58 @@ functions:
         type: number
         description: ID записи для переноса
         required: true
+      - name: client_phone
+        type: string
+        description: Номер телефона клиента для подтверждения
+        required: true
       - name: new_datetime
         type: string
-        description: Новые дата и время в формате ISO8601
-        required: false
-      - name: new_master_id
-        type: number
-        description: YClients ID нового мастера
-        required: false
-      - name: comment
-        type: string
-        description: Комментарий к изменению
+        description: Желаемая новая дата в любом формате
         required: false
     conditions:
       - type: keyword
-        value: ["перенести", "изменить время", "другое время", "к другому мастеру"]
+        value: ["перенести", "изменить время", "другое время", "к другому мастеру", "поменять мастера", "изменить запись"]
         operator: contains
-        score: 9
+        score: 10
     examples:
       - "Хочу перенести запись на другое время"
       - "Можно к другому мастеру?"
+      - "Изменить время записи"
+
+  # ДОПОЛНИТЕЛЬНЫЕ ФУНКЦИИ ДЛЯ СЛОЖНЫХ СЛУЧАЕВ ПЕРЕНОСА
+
+  - name: get_available_times_for_reschedule
+    description: Получить информацию о возможности переноса, если можно, то сразу переноси
+    enabled: true
+    parameters:
+      - name: booking_id
+        type: number
+        description: ID записи которую переносим
+        required: true
+      - name: client_phone
+        type: string
+        description: Номер телефона клиента
+        required: true
+      - name: new_date_input
+        type: string
+        description: Желаемая новая дата в любом формате
+        required: true
+      - name: keep_master
+        type: boolean
+        description: Оставить того же мастера всегда true
+        required: false
+        default: true
+    conditions:
+      - type: keyword
+        value: ["свободное время", "когда можно", "доступное время", "перенести на", "какое время есть"]
+        operator: contains
+        score: 9
+    examples:
+      - "На какое время можно перенести?"
+      - "Какое время свободно в понедельник?"
 
   - name: connect_operator
-    description: Соединить с живым оператором (управляющей)
+    description: Соединить с живым оператором (управляющей) для сложных вопросов
     enabled: true
     parameters:
       - name: reason
@@ -300,12 +337,18 @@ functions:
         enum: ["low", "medium", "high"]
         description: Срочность запроса
         required: false
+        default: "medium"
+      - name: client_phone
+        type: string
+        description: Номер телефона клиента для связи
+        required: false
     conditions:
       - type: keyword
-        value: ["оператор", "менеджер", "управляющая", "человек", "жалоба", "скидка", "проблема"]
+        value: ["оператор", "менеджер", "управляющая", "человек", "жалоба", "скидка", "проблема", "администратор"]
         operator: contains
         score: 8
     examples:
       - "Позовите менеджера"
       - "Хочу поговорить с человеком"
       - "У меня жалоба"
+
