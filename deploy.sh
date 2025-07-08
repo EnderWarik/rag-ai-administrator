@@ -2,9 +2,9 @@
 
 # Конфигурация
 SERVER_USER="root"
-SERVER_HOST="38.180.90.76"
-SERVER_PATH="/root/futurist-ai-agent"
-APP_NAME="futurist-ai-agent"
+SERVER_HOST="193.233.233.217"
+SERVER_PATH="/root/beauty-agent"
+APP_NAME="beauty-ai-agent"
 
 # Цвета для вывода
 RED='\033[0;31m'
@@ -38,6 +38,8 @@ echo -e "${YELLOW}📤 Копируем файлы на сервер...${NC}"
 
 # Копируем собранное приложение
 scp -r ./dist $SERVER_USER@$SERVER_HOST:$SERVER_PATH/
+
+scp -r ./data $SERVER_USER@$SERVER_HOST:$SERVER_PATH/
 
 ssh $SERVER_USER@$SERVER_HOST "rm -rf $SERVER_PATH/rabbitmq && mkdir -p $SERVER_PATH/rabbitmq"
 

@@ -7,6 +7,7 @@ import {LoggerFactory} from "@/modules/logger/LoggerFactory";
 import {BookingContext} from "@/modules/db/entities/BookingContext";
 
 dotenv.config();
+const isDevelopment = process.env.NODE_ENV === 'development';
 
 export const AppDataSource = new DataSource({
     type: 'postgres',
@@ -16,9 +17,13 @@ export const AppDataSource = new DataSource({
     password: process.env.PG_PASSWORD,
     database: process.env.PG_DB,
 
-    entities: [Conversation, Summary, User, BookingContext],
-    //todo: не работает на проде
-    migrations: ['src/modules/db/migrations/*.ts'],
+    entities: isDevelopment
+        ? [Conversation, Summary, User, BookingContext]
+        : ['dist/src/modules/db/entities/*.js'], // для продакшена указываем скомпилированные файлы
+
+    migrations: isDevelopment
+        ? ['src/modules/db/migrations/*.ts']
+        : ['dist/src/modules/db/migrations/*.js'], // для продакшена тоже .js файлы
     synchronize: false,
     logging: false,
 });
