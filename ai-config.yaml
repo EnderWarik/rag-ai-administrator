@@ -83,10 +83,25 @@ functions:
         required: true
     conditions:
       - type: custom
-        value: "Когда клиент сказал как его зовучт"
+        value: "Когда клиент сказал как его зовут"
     examples:
       - "Меня зовут Олег"
       - "Англина"
+
+  - name: save_phone
+    description: Сохранение номера телефона клиента
+    enabled: true
+    parameters:
+      - name: phone
+        type: string
+        description: имя клиента
+        required: true
+    conditions:
+      - type: custom
+        value: "Когда клиент сообщил номер телефона"
+    examples:
+      - "Мой номер +79231231212"
+      - "89121231212"
 
   - name: select_branch
     description: Выбор филиала - возвращает список категорий для следующего шага. ОБЯЗАТЕЛЬНО УТОЧНИ В КАКОЙ ФИЛИАЛ

@@ -37,7 +37,7 @@ import {TypingIndicatorManager} from "@/modules/adapters/telegram/TypingIndicato
 import {WhatsAppMessageHandler} from "@/modules/adapters/whatsapp/WhatsAppMessageHandler";
 import {WhatsAppAdapter} from "@/modules/adapters/whatsapp/WhatsAppAdapter";
 import {AIProviderFactory} from "@/modules/ai/AIProviderFactory";
-import {connect_operator, save_name} from "@/modules/integrations/yadmin/BookingFlowFunctions";
+import {connect_operator, save_name, save_phone} from "@/modules/integrations/yadmin/BookingFlowFunctions";
 
 // import {
 //     book_appointment,
@@ -155,6 +155,7 @@ async function main() {
 
     toolsManager.registerFunctionHandlers({
         save_name,
+        save_phone,
         connect_operator
     });
 

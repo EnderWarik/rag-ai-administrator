@@ -91,3 +91,29 @@ export const save_name = async (state: EnhancedState, params: { name: string }) 
         throw error;
     }
 };
+
+export const save_phone = async (state: EnhancedState, params: { phone: string }) => {
+    console.log("Номер пользователя", params.phone);
+
+    const userService = new UserService();
+
+    try {
+        const existingUser = await userService.findUser({
+            id: parseFloat(state.userId),
+            platform: state.platform
+        });
+
+        if (existingUser) {
+            const updatedUser = await userService.updateUser(existingUser.id, {
+                phoneNumber: params.phone
+            });
+
+            return;
+        } else {
+            throw new Error(`Пользователя с ${state.userId} на ${state.platform} не существует`)
+        }
+    } catch (error) {
+        console.error("Ошибка при сохранении номера телефона пользователя:", error);
+        throw error;
+    }
+};
