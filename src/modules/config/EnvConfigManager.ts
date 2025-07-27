@@ -17,6 +17,7 @@ import {IWhatsAppAdapterConfig} from "@/modules/adapters/whatsapp/interfaces/IWh
 import {ILoadBalancerConfig} from "@/modules/queue/interfaces/ILoadBalancerConfig";
 import {IQdrantConfig} from "@/modules/memory/interfaces/IQdrantConfig";
 import {IYClientsConfig} from "@/modules/integrations/y2clients/interfaces/IYClientsConfig";
+import {IEnabledFunctionConfig} from "@/modules/config/interfaces/IEnabledFunctionConfig";
 
 export class EnvConfigManager {
 
@@ -26,6 +27,15 @@ export class EnvConfigManager {
         this.logger = LoggerFactory.create(this.constructor.name);
     }
 
+    getEnableFunctionsConfig(): IEnabledFunctionConfig {
+        this.validateEnvKeys(
+            [
+                "ENABLE_WHATSAPP",
+            ])
+        return {
+            isWhatsAppEnabled: process.env.ENABLE_WHATSAPP === "true",
+        }
+    }
     getYClientsConfig(): IYClientsConfig {
         this.validateEnvKeys(
             [
@@ -39,6 +49,8 @@ export class EnvConfigManager {
             userToken: process.env.YCLIENTS_USER_TOKEN!,
         }
     }
+
+
     getAiToken(): string {
         this.validateEnvKeys(["AI_API_KEY"])
         return process.env.AI_API_KEY!
