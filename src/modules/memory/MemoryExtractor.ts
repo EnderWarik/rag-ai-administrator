@@ -58,7 +58,7 @@ export class MemoryExtractor implements IMemoryExtractor {
             ]);
 
             const content = response.content as string;
-            this.logger.info("AI EXTRACT", response.content);
+            // this.logger.info("AI EXTRACT", response.content);
             try {
                 let cleanedContent = content.trim();
                 if (cleanedContent.startsWith("```json")) {

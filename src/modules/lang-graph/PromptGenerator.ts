@@ -89,6 +89,9 @@ export default class PromptGenerator {
             case 'regex':
                 return `- Когда сообщение соответствует шаблону: ${condition.value}\n`;
 
+            case 'custom':
+                return `- ${condition.value}\n`;
+
             default:
                 return `- При выполнении условия типа: ${condition.type}\n`;
         }

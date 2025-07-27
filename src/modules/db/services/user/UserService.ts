@@ -68,7 +68,6 @@ export class UserService {
         const identifierFields = [
             userData.id && {id: userData.id},
             userData.chatId && {chatId: userData.chatId},
-            userData.chatId && {chatId: userData.chatId},
             userData.adminTelegramTopicId && {adminTelegramTopicId: userData.adminTelegramTopicId},
             userData.phoneNumber && {phoneNumber: userData.phoneNumber}
         ].filter(Boolean);
