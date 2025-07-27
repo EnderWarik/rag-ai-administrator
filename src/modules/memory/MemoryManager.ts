@@ -51,12 +51,12 @@ export class MemoryManager {
                 }
             );
 
-            const recentMessages = this.config.longTerm.extractionTrigger;
+            // const recentMessages = this.config.longTerm.extractionTrigger;
 
-            if (messages.length >= recentMessages) {
-                await this.extractAndStoreLongTermMemories(userId, platform, messages);
-
-            }
+            // if (messages.length >= recentMessages) {
+            //     await this.extractAndStoreLongTermMemories(userId, platform, messages);
+            //
+            // }
 
             let summary: string | undefined;
 
@@ -99,7 +99,6 @@ export class MemoryManager {
     async getContextForPrompt(userId: string, platform: string): Promise<{
         summary?: string;
         recentMessages: Conversation[];
-        relevantMemories: IMemoryData[];
     }> {
         try {
             const summary = this.config.summary.enabled
@@ -118,21 +117,19 @@ export class MemoryManager {
                 .filter(msg => msg.messageType === 'human')
                 .pop();
 
-            const relevantMemories = lastUserMessage
-                ? await this.longTermStorage.search(lastUserMessage.content, userId, platform, 3)
-                : [];
+            // const relevantMemories = lastUserMessage
+            //     ? await this.longTermStorage.search(lastUserMessage.content, userId, platform, 3)
+            //     : [];
 
             return {
                 summary: summary || undefined,
                 recentMessages,
-                relevantMemories
             };
 
         } catch (error) {
             this.logger.error('Ошибка получения контекста для промпта', error as Error);
             return {
                 recentMessages: [],
-                relevantMemories: []
             };
         }
     }

@@ -150,17 +150,16 @@ export class GraphController {
                         memoryContext += `\n# КРАТКАЯ СВОДКА ПРЕДЫДУЩИХ РАЗГОВОРОВ\n${context.summary}\n`;
                     }
 
-                    if (context.relevantMemories.length > 0) {
-                        const formattedMemories = await this.memoryManager.formatMemoriesForPrompt(
-                            context.relevantMemories
-                        );
-                        memoryContext += formattedMemories;
-                    }
+                    // if (context.relevantMemories.length > 0) {
+                    //     const formattedMemories = await this.memoryManager.formatMemoriesForPrompt(
+                    //         context.relevantMemories
+                    //     );
+                    //     memoryContext += formattedMemories;
+                    // }
 
                     this.logger.debug("Контекст памяти подготовлен", {
                         userId: state.userId,
                         hasSummary: !!context.summary,
-                        memoriesCount: context.relevantMemories.length,
                         memoryContext
                     });
 
@@ -178,7 +177,6 @@ export class GraphController {
                     this.logger.debug("Полная история сообщений подготовлена", {
                         userId: state.userId,
                         hasSummary: !!context.summary,
-                        memoriesCount: context.relevantMemories.length,
                         totalMessages: allMessages.length,
                         memoryMessagesCount: context.recentMessages?.length || 0
                     });
