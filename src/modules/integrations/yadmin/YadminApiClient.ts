@@ -4,9 +4,9 @@ import {
     ICompany, IRecord, IRecordsResponse, IService,
     IServiceCategory, IServiceStaff, ITimeSlot, IUpdateRecordData, IWorkingDays,
     IYclientsApiClientConfig
-} from "@/modules/integrations/yclients/interfaces";
+} from "@/modules/integrations/yadmin/interfaces";
 
-export class YclientsApiClient {
+export class YadminApiClient {
     private client: AxiosInstance;
     private config: IYclientsApiClientConfig;
 
@@ -322,4 +322,4 @@ export class YclientsApiClient {
     }
 }
 
-export default YclientsApiClient;
+export default YadminApiClient;
