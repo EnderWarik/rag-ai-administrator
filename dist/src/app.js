@@ -144,28 +144,6 @@ function main() {
         const aiModel = aiProviderFactory.createModel(provider, envConfigManager.getAiToken(), aiConfig);
         const model = aiModel.getModel();
         const toolsManager = new ToolsManager_1.default(aiConfig);
-        // toolsManager.registerFunctionHandlers({
-        //     get_available_slots,
-        //     create_booking,
-        //     get_client_bookings,
-        //     cancel_booking,
-        //     get_services,
-        //     get_masters,
-        //     connect_operator,
-        //     get_booking_details,
-        //     update_booking,
-        //     get_branch_stats
-        // });
-        //  select_branch,
-        //         select_category,
-        //         select_service,
-        //         select_staff,
-        //         get_available_times,
-        //         book_appointment,
-        //         cancel_booking,
-        //         get_client_bookings,
-        //         update_booking,
-        //         get_available_times_for_reschedule,
         toolsManager.registerFunctionHandlers({
             save_name: BookingFlowFunctions_1.save_name,
             save_phone: BookingFlowFunctions_1.save_phone,
@@ -175,7 +153,11 @@ function main() {
             get_categories: BookingFlowFunctions_1.get_categories,
             select_category: BookingFlowFunctions_1.select_category,
             get_services: BookingFlowFunctions_1.get_services,
-            select_service: BookingFlowFunctions_1.select_service
+            select_service: BookingFlowFunctions_1.select_service,
+            get_staff: BookingFlowFunctions_1.get_staff,
+            select_staff: BookingFlowFunctions_1.select_staff,
+            get_near_staff_slots: BookingFlowFunctions_1.get_near_staff_slots,
+            get_available_times: BookingFlowFunctions_1.get_available_times
         });
         const conversationService = new ConversationService_1.ConversationService();
         const summaryService = new SummaryService_1.SummaryService();

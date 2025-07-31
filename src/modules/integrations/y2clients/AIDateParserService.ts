@@ -2,6 +2,7 @@ import { BaseChatModel } from '@langchain/core/dist/language_models/chat_models'
 import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { Logger } from '@/modules/logger/Logger';
 import { LoggerFactory } from '@/modules/logger/LoggerFactory';
+import {ConversationContext} from "@/modules/integrations/SelectionParserService";
 
 export interface ParsedDate {
     success: boolean;
@@ -32,56 +33,31 @@ export class AIDateParserService {
         this.aiModel = aiModel;
     }
 
-    // Существующий метод для парсинга только даты
-    async parseDate(userInput: string): Promise<ParsedDate> {
+    async parseDateAndTime(userInput: string, conversationContext: ConversationContext, availblecontext?: string, currentBookingDateTime?: string): Promise<ParsedDateTime> {
         try {
-            this.logger.debug(`Парсинг даты: "${userInput}"`);
-
-            const simpleResult = this.parseSimpleDate(userInput);
-            if (simpleResult.success && simpleResult.confidence >= 0.8) {
-                return simpleResult;
-            }
-
-            this.logger.debug(`Парсинг даты ИИ: "${userInput}"`);
-            const aiResult = await this.parseWithAI(userInput);
-
-            if (aiResult.success && aiResult.confidence > simpleResult.confidence) {
-                return aiResult;
-            }
-
-            return simpleResult.success ? simpleResult : aiResult;
-
-        } catch (error) {
-            this.logger.error('Ошибка парсинга даты', error as Error);
-            return {
-                success: false,
-                confidence: 0,
-                error: `Ошибка обработки даты: ${error}`,
-                originalInput: userInput
-            };
-        }
-    }
-
-    // НОВЫЙ метод для парсинга даты и времени
-    async parseDateAndTime(userInput: string, currentBookingDateTime?: string): Promise<ParsedDateTime> {
-        try {
-            this.logger.debug(`Парсинг даты и времени: "${userInput}"`);
-
-            // Сначала пробуем простой парсинг
-            const simpleResult = this.parseSimpleDateTime(userInput, currentBookingDateTime);
-            if (simpleResult.success && simpleResult.confidence >= 0.8) {
-                return simpleResult;
-            }
-
-            // Если не получилось - используем ИИ
             this.logger.debug(`Парсинг даты и времени ИИ: "${userInput}"`);
-            const aiResult = await this.parseWithAIDateTime(userInput, currentBookingDateTime);
 
-            if (aiResult.success && aiResult.confidence > simpleResult.confidence) {
-                return aiResult;
+            let info = ""
+            if (conversationContext) {
+                if (conversationContext.lastBotMessage) {
+                    info += `\n\nПОСЛЕДНЕЕ СООБЩЕНИЕ БОТА: "${conversationContext.lastBotMessage}"`;
+                }
+
+                if (conversationContext.messageHistory && conversationContext.messageHistory.length > 0) {
+                    const recentHistory = conversationContext.messageHistory
+                        .map(msg => `${msg.getType() === 'human' ? 'Пользователь' : 'Бот'}: "${msg.content}"`)
+                        .join('\n');
+                    info += `\n\nИСТОРИЯ СООБЩЕНИЙ:\n${recentHistory}`;
+                }
             }
 
-            return simpleResult.success ? simpleResult : aiResult;
+            if(availblecontext){
+                info += `ДОСТУПНЫЕ СЛОТЫ ДЛЯ ЗАПИСИ ${availblecontext}`
+            }
+
+            const aiResult = await this.parseWithAIDateTime(userInput, info, currentBookingDateTime);
+
+            return aiResult;
 
         } catch (error) {
             this.logger.error('Ошибка парсинга даты и времени', error as Error);
@@ -93,102 +69,7 @@ export class AIDateParserService {
             };
         }
     }
-
-    // Простой парсинг даты и времени
-    private parseSimpleDateTime(input: string, currentBookingDateTime?: string): ParsedDateTime {
-        const today = new Date();
-        today.setHours(3, 0, 0, 0);
-        const normalizedInput = input.toLowerCase().trim();
-
-        // Извлекаем время из ввода
-        const timePattern = /\b(\d{1,2}):(\d{2})\b/;
-        const timeMatch = input.match(timePattern);
-
-        let extractedTime: string | null = null;
-        if (timeMatch) {
-            const hours = parseInt(timeMatch[1]);
-            const minutes = parseInt(timeMatch[2]);
-
-            if (hours >= 0 && hours <= 23 && minutes >= 0 && minutes <= 59) {
-                extractedTime = `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:00`;
-            }
-        }
-
-        // Проверяем наличие даты
-        const datePatterns = [
-            /завтра/i,
-            /послезавтра/i,
-            /сегодня/i,
-            /понедельник|вторник|среда|четверг|пятница|суббота|воскресенье/i,
-            /\d{1,2}\s+(января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)/i,
-            /\d{4}-\d{2}-\d{2}/
-        ];
-
-        const hasDateMention = datePatterns.some(pattern => pattern.test(input));
-
-        let targetDate: Date;
-        let confidence = 0.9;
-
-        if (hasDateMention) {
-            // Парсим дату через существующий метод
-            const dateResult = this.parseSimpleDate(input);
-            if (dateResult.success && dateResult.date) {
-                targetDate = dateResult.date;
-            } else {
-                return {
-                    success: false,
-                    confidence: 0,
-                    error: "Не удалось распарсить дату",
-                    originalInput: input
-                };
-            }
-        } else if (extractedTime) {
-            // Только время - используем текущую дату записи или сегодня
-            if (currentBookingDateTime) {
-                targetDate = new Date(currentBookingDateTime.split('T')[0] + 'T00:00:00');
-            } else {
-                targetDate = today;
-            }
-        } else {
-            return {
-                success: false,
-                confidence: 0,
-                error: "Не найдено ни дата ни время",
-                originalInput: input
-            };
-        }
-
-        // Определяем время
-        let finalTime: string;
-        if (extractedTime) {
-            finalTime = extractedTime;
-        } else if (currentBookingDateTime) {
-            // Только дата без времени - оставляем текущее время записи
-            finalTime = currentBookingDateTime.split('T')[1];
-            confidence = 0.8; // Меньше уверенности так как время не указано
-        } else {
-            // Нет текущего времени - используем 12:00 по умолчанию
-            finalTime = "12:00:00";
-            confidence = 0.5;
-        }
-
-        // Составляем финальную дату-время
-        const isoDate = targetDate.toISOString().split('T')[0];
-        const finalDateTime = `${isoDate}T${finalTime}+03:00`;
-
-        return {
-            success: true,
-            datetime: finalDateTime,
-            date: targetDate,
-            time: finalTime,
-            confidence: confidence,
-            explanation: `Простой парсер: дата ${isoDate}, время ${finalTime}`,
-            originalInput: input
-        };
-    }
-
-    // ИИ парсинг даты и времени
-    private async parseWithAIDateTime(userInput: string, currentBookingDateTime?: string): Promise<ParsedDateTime> {
+    private async parseWithAIDateTime(userInput: string, addInfo: string, currentBookingDateTime?: string): Promise<ParsedDateTime> {
         const today = new Date();
         today.setUTCHours(3, 0, 0, 0);
 
@@ -202,11 +83,13 @@ export class AIDateParserService {
                 minute: '2-digit'
             })}` : '';
 
-        const systemPrompt = `Ты - специализированный парсер дат и времени для системы записи.
+        let systemPrompt = `Ты - специализированный парсер дат и времени для системы записи.
 
 ЗАДАЧА: Преобразовать пользовательский ввод в конкретную дату и время.
 
-СЕГОДНЯ: ${today.toLocaleDateString('ru-RU', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}${currentInfo}
+СЕГОДНЯ: ${today.toLocaleDateString('ru-RU', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+
+${currentInfo}
 
 ПРАВИЛА:
 1. Понимай естественные выражения: "завтра в 15:30", "послезавтра", "сегодня в 14:00"
@@ -216,6 +99,7 @@ export class AIDateParserService {
 5. Если только дата указана: "завтра", "понедельник" - сохрани время текущей записи или 12:00
 6. Учитывай опечатки и разговорные формы
 7. Если дата в прошлом - интерпретируй как следующий год или следующую неделю
+8. Если есть список доступных для записи слотов, то учитывай их в определении времени. И если выбранная дата и время не является доступной, верни date: null, time: null
 
 ФОРМАТ ОТВЕТА (СТРОГО JSON):
 {
@@ -240,6 +124,7 @@ export class AIDateParserService {
 
 Определи какую дату и время имел в виду пользователь.`;
 
+        systemPrompt +- addInfo
         const response = await this.aiModel.invoke([
             new SystemMessage(systemPrompt),
             new HumanMessage(userPrompt)
@@ -258,15 +143,17 @@ export class AIDateParserService {
 
             const parsed = JSON.parse(jsonMatch[0]);
 
-            if (typeof parsed.confidence !== 'number' || parsed.confidence < 0 || parsed.confidence > 1) {
-                throw new Error('Неверное значение confidence');
-            }
+            // if (typeof parsed.confidence !== 'number' || parsed.confidence < 0 || parsed.confidence > 1) {
+            //     throw new Error('Неверное значение confidence');
+            // }
 
-            if (parsed.success && parsed.date && parsed.time) {
+            if (parsed.success) {
                 // Создаем Date объект
-                const [year, month, day] = parsed.date.split('-').map(Number);
                 const date = new Date();
-                date.setFullYear(year, month - 1, day);
+                if(parsed.date) {
+                    const [year, month, day] = parsed.date.split('-').map(Number);
+                    date.setFullYear(year, month - 1, day);
+                }
                 date.setHours(3, 0, 0, 0);
 
                 if (isNaN(date.getTime())) {
@@ -290,6 +177,8 @@ export class AIDateParserService {
             return {
                 success: false,
                 confidence: parsed.confidence || 0,
+                date: undefined,
+                time: undefined,
                 error: parsed.explanation || "AI не смог определить дату и время",
                 originalInput
             };
@@ -337,123 +226,11 @@ export class AIDateParserService {
         };
     }
 
-    // Существующие методы остаются без изменений...
-    private parseSimpleDate(input: string): ParsedDate {
-        const today = new Date();
-        today.setHours(3, 0, 0, 0);
-        const normalizedInput = input.toLowerCase().trim();
 
-        const isoDateMatch = input.match(/^\d{4}-\d{2}-\d{2}$/);
-        if (isoDateMatch) {
-            const date = new Date(input + 'T00:00:00');
-            return {
-                success: true,
-                date,
-                confidence: 1.0,
-                explanation: "Простой парсер: ISO формат даты",
-                originalInput: input
-            };
-        }
-
-        if (normalizedInput.includes('сегодня')) {
-            return {
-                success: true,
-                date: today,
-                confidence: 0.95,
-                explanation: "Простой парсер: сегодня",
-                originalInput: input
-            };
-        }
-
-        if (normalizedInput.includes('завтра')) {
-            const tomorrow = new Date(today);
-            tomorrow.setDate(today.getDate() + 1);
-
-            return {
-                success: true,
-                date: tomorrow,
-                confidence: 0.95,
-                explanation: "Простой парсер: завтра",
-                originalInput: input
-            };
-        }
-
-        if (normalizedInput.includes('послезавтра')) {
-            const dayAfterTomorrow = new Date(today);
-            dayAfterTomorrow.setDate(today.getDate() + 2);
-            return {
-                success: true,
-                date: dayAfterTomorrow,
-                confidence: 0.95,
-                explanation: "Простой парсер: послезавтра",
-                originalInput: input
-            };
-        }
-
-        const weekDays = {
-            'понедельник': 1, 'вторник': 2, 'среда': 3, 'четверг': 4,
-            'пятница': 5, 'суббота': 6, 'воскресенье': 0
-        };
-
-        for (const [dayName, dayNumber] of Object.entries(weekDays)) {
-            if (normalizedInput.includes(dayName)) {
-                const targetDate = new Date(today);
-                const currentDay = today.getDay();
-                let daysToAdd = dayNumber - currentDay;
-
-                if (daysToAdd <= 0) {
-                    daysToAdd += 7;
-                }
-
-                targetDate.setDate(today.getDate() + daysToAdd);
-                return {
-                    success: true,
-                    date: targetDate,
-                    confidence: 0.9,
-                    explanation: `Простой парсер: день недели "${dayName}"`,
-                    originalInput: input
-                };
-            }
-        }
-
-        const months = {
-            'января': 0, 'февраля': 1, 'марта': 2, 'апреля': 3,
-            'мая': 4, 'июня': 5, 'июля': 6, 'августа': 7,
-            'сентября': 8, 'октября': 9, 'ноября': 10, 'декабря': 11
-        };
-
-        const monthMatch = normalizedInput.match(/(\d{1,2})\s+(января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)/);
-        if (monthMatch) {
-            const day = parseInt(monthMatch[1]);
-            const monthIndex = months[monthMatch[2] as keyof typeof months];
-            const targetDate = new Date(today.getFullYear(), monthIndex, day);
-            targetDate.setHours(3, 0, 0, 0);
-
-            if (targetDate < today) {
-                targetDate.setFullYear(today.getFullYear() + 1);
-            }
-
-            return {
-                success: true,
-                date: targetDate,
-                confidence: 0.9,
-                explanation: `Простой парсер: дата "${day} ${monthMatch[2]}"`,
-                originalInput: input
-            };
-        }
-
-        return {
-            success: false,
-            confidence: 0,
-            error: "Простой парсер не смог определить дату",
-            originalInput: input
-        };
-    }
-
-    private async parseWithAI(userInput: string): Promise<ParsedDate> {
+    private async parseWithAI(userInput: string, additionalInfo: string): Promise<ParsedDate> {
         const today = new Date();
         today.setUTCHours(3, 0, 0, 0);
-        const systemPrompt = `Ты - специализированный парсер дат для системы записи.
+        let systemPrompt = `Ты - специализированный парсер дат для системы записи.
 
 ЗАДАЧА: Преобразовать пользовательский ввод в конкретную дату.
 
@@ -488,6 +265,8 @@ export class AIDateParserService {
         const userPrompt = `ПОЛЬЗОВАТЕЛЬСКИЙ ВВОД: "${userInput}"
 
 Определи какую дату имел в виду пользователь. Учитывай возможные опечатки и разговорные формы.`;
+
+        systemPrompt += additionalInfo
 
         const response = await this.aiModel.invoke([
             new SystemMessage(systemPrompt),

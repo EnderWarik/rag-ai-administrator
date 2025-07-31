@@ -38,9 +38,10 @@ import {WhatsAppMessageHandler} from "@/modules/adapters/whatsapp/WhatsAppMessag
 import {WhatsAppAdapter} from "@/modules/adapters/whatsapp/WhatsAppAdapter";
 import {AIProviderFactory} from "@/modules/ai/AIProviderFactory";
 import {
-    connect_operator,
+    book_appointment, cancel_booking,
+    connect_operator, get_available_times,
     get_branches,
-    get_categories,
+    get_categories, get_client_bookings,
     get_near_staff_slots,
     get_services,
     get_staff,
@@ -50,7 +51,7 @@ import {
     select_branch,
     select_category,
     select_service,
-    select_staff
+    select_staff, select_time
 } from "@/modules/integrations/yadmin/BookingFlowFunctions";
 import {YadminApiClientFactory} from "@/modules/integrations/yadmin/YadminApiClientFactory";
 import {BookingContextService} from "@/modules/db/services/booking/BookingContextService";
@@ -158,7 +159,12 @@ async function main() {
         select_service,
         get_staff,
         select_staff,
-        get_near_staff_slots
+        get_near_staff_slots,
+        get_available_times,
+        select_time,
+        book_appointment,
+        get_client_bookings,
+        cancel_booking
     });
 
     const conversationService = new ConversationService();

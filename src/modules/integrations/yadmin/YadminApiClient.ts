@@ -132,34 +132,29 @@ export class YadminApiClient {
         });
     }
 
-    async getStaffServicesSlots(companyId: number, staffId: number, serviceIds: Array<number>): Promise<IApiResponse<IStaffSlots>> {
+    async getStaffServicesSlots(companyId: number, staffId: number, serviceIds: Array<number>, start_from_date?: string, days_to_find?: number): Promise<IApiResponse<IStaffSlots>> {
+
+        const data = {
+            yclients_service_ids: serviceIds,
+        }
+
+        // @ts-ignore
+        if(start_from_date) data.start_from_date = start_from_date;
+        // @ts-ignore
+        if(days_to_find) data.days_to_find = days_to_find;
+
         return this.makeRequest<IStaffSlots>({
             method: 'POST',
             url: `/api/v1/companies/${companyId}/staff/${staffId}/slots`,
-            data: {
-                yclients_service_ids: serviceIds
-            }
+            data: data
         });
     }
 
-    // 6. Получение свободных слотов
-    async getAvailableSlots(
-        companyId: string,
-        staffId: string,
-        date: string,
-        serviceId?: string
-    ): Promise<IApiResponse<ITimeSlot[]>> {
-        const params = new URLSearchParams({
-            date: date
-        });
-
-        if (serviceId) {
-            params.append('service_id', serviceId);
-        }
-
-        return this.makeRequest<ITimeSlot[]>({
-            method: 'GET',
-            url: `/api/v1/companies/${companyId}/staff/${staffId}/slots?${params.toString()}`
+    async bookRecord(companyId: number, bookingData: IBookingRequest): Promise<IApiResponse<IBookingResponse>> {
+        return this.makeRequest<IBookingResponse>({
+            method: 'POST',
+            url: `/api/v1/companies/${companyId}/book-record`,
+            data: bookingData
         });
     }
 
@@ -171,7 +166,6 @@ export class YadminApiClient {
         });
     }
 
-    // 8. Получение записей клиента по телефону
     async getClientRecords(
         phone: string,
         page: number = 1,
@@ -184,10 +178,10 @@ export class YadminApiClient {
     }
 
     // 9. Удаление записи
-    async deleteRecord(recordId: string): Promise<IApiResponse<{ message: string }>> {
+    async deleteRecord(companyId: bigint, recordId: bigint): Promise<IApiResponse<{ message: string }>> {
         return this.makeRequest<{ message: string }>({
             method: 'DELETE',
-            url: `/api/v1/records/${recordId}`
+            url: `/api/v1/companies/${companyId}/records/${recordId}/delete`
         });
     }
 
@@ -200,31 +194,31 @@ export class YadminApiClient {
         });
     }
 
-    // Дополнительные утилитарные методы
-
-    // Поиск услуг по названию
-    async searchServices(companyId: number, query: string): Promise<IService[]> {
-        const categoriesResponse = await this.getServiceCategories(companyId);
-        if (!categoriesResponse.success || !categoriesResponse.data) {
-            return [];
-        }
-
-        const allServices: IService[] = [];
-
-        for (const category of categoriesResponse.data) {
-            const servicesResponse = await this.getServices(companyId, category.yclients_id);
-            if (servicesResponse.success && servicesResponse.data) {
-                const filteredServices = servicesResponse.data.filter(service =>
-                    service.title.toLowerCase().includes(query.toLowerCase()) ||
-                    (service.booking_title && service.booking_title.toLowerCase().includes(query.toLowerCase()))
-                );
-                allServices.push(...filteredServices);
-            }
-        }
-
-        return allServices;
-    }
 
 }
 
+interface IBookingRequest {
+    phone: string;
+    fullname: string;
+    email: string;
+    service_ids: number[];
+    staff_id: string;
+    datetime: string; // ISO format: "2025-06-22T15:25:00+03:00"
+    comment?: string;
+}
+
+interface IBookingResponse {
+    record_id: string | number;
+    client_id: string | number;
+    appointment_id?: string | number;
+    datetime: string;
+    staff_id: string;
+    total_cost?: number;
+    message?: string;
+    branch: any,
+    staff: any,
+    services: Array<any>,
+    total_price: number,
+    total_duration: number,
+}
 export default YadminApiClient;

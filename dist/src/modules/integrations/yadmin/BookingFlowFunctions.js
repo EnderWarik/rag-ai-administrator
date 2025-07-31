@@ -12,7 +12,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.select_service = exports.get_services = exports.select_category = exports.get_categories = exports.select_branch = exports.get_branches = exports.save_phone = exports.save_name = exports.connect_operator = void 0;
+exports.get_available_times = exports.get_near_staff_slots = exports.select_staff = exports.get_staff = exports.select_service = exports.get_services = exports.select_category = exports.get_categories = exports.select_branch = exports.get_branches = exports.save_phone = exports.save_name = exports.connect_operator = void 0;
 exports.initializeCascadingServices = initializeCascadingServices;
 const LoggerFactory_1 = require("../../../modules/logger/LoggerFactory");
 const UserService_1 = require("../../../modules/db/services/user/UserService");
@@ -393,7 +393,7 @@ const get_services = (context) => __awaiter(void 0, void 0, void 0, function* ()
             .join('\n');
         return {
             success: true,
-            message: `Доступные услуги:\n${formattedServicesString} `,
+            message: `Доступные услуги: НАПИШИ КЛИЕНТУ ВСЕ ДОСТУПНЫЕ УСЛУГИ \n${formattedServicesString} `,
             next_step: "select_category"
         };
     }
@@ -447,7 +447,11 @@ const select_service = (context, params) => __awaiter(void 0, void 0, void 0, fu
             };
             let parseResult = yield selectionParser.parseServiceSelection(userInput.toString(), servicesForParsing, conversationContext);
             if (!parseResult.success || !parseResult.selectedId) {
-                selectedServiceId = params.service_id;
+                return {
+                    success: false,
+                    needClarification: true,
+                    error: parseResult.explanation
+                };
             }
             else {
                 selectedServiceId = parseResult.selectedId;
@@ -493,88 +497,311 @@ const select_service = (context, params) => __awaiter(void 0, void 0, void 0, fu
     }
 });
 exports.select_service = select_service;
-//
-// export const get_staff = async (context: EnhancedState, params: {
-//     service_id: Array<number>;
-// }) => {
-//     const logger = LoggerFactory.create("get_staff");
-//
-//     try {
-//         const contextService = DIContainer.get<BookingContextService>(BookingContextService);
-//         const selectionParser = DIContainer.get<SelectionParserService>(SelectionParserService);
-//
-//         const bookingContext = await contextService.getContext(context.userId);
-//         console.log("bookingContext", bookingContext)
-//         if (!bookingContext?.serviceId || !bookingContext?.categoryId) {
-//             return {
-//                 success: false,
-//                 error: "Сначала выберите услугу и категорию."
-//             };
-//         }
-//
-//         const userInput = context?.currentHumanMessage?.content;
-//         let selectedServiceId: number | null = null;
-//
-//
-//         const staffs =  await yAdminApi.getServiceStaff(bookingContext.serviceId);
-//
-//         if(staffs.data.length <= 0) {
-//             return {
-//                 success: false,
-//                 error: "Не удалось подготовить список мастеров"
-//             };
-//         }
-//
-//         const formattedStaff = staffs.data.map((s: IServiceStaff) =>
-//             ({
-//                 id: s.yclients_id,
-//                 name: s.name,
-//                 specialization: s.specialization,
-//                 rating: s.rating,
-//                 services: s.services.map(service => ({
-//                     id: service.yclients_id,
-//                     title: service.title,
-//                     duration: service.duration,
-//                     price_min: service.price_min,
-//                     price_max: service.price_max,
-//
-//                 }))
-//             })
-//         )
-//
-//         const output = formattedStaff.map(staff => {
-//             const servicesText = staff.services.map(service =>
-//                 `    • ${service.title} (ID: ${service.id}, длит: ${service.duration ? service.duration / 60 : ""} мин, цена: ${service.price_min ?? '—'}–${service.price_max ?? '—'})`
-//             ).join('\n');
-//
-//             return `👤 ${staff.name} (${staff.specialization}, рейтинг: ${staff.rating})
-//                   ID: ${staff.id}
-//                   Услуги:\n${servicesText}`;
-//         }).join('\n\n');
-//
-//
-//         const savedContext = await contextService.updateContext(context.userId,
-//             {
-//                 stage: "selecting_staff"
-//             });
-//
-//         console.log("конекст обновлен", savedContext);
-//
-//
-//         return {
-//             success: true,
-//             message: `Получен список мастеров ${output}`,
-//             next_step: "select_service"
-//         };
-//
-//     } catch (error) {
-//         logger.error("Ошибка выбора услуги", error as Error);
-//         return {
-//             success: false,
-//             error: "Не удалось выбрать услугу."
-//         };
-//     }
-// }
+const get_staff = (context, params) => __awaiter(void 0, void 0, void 0, function* () {
+    const logger = LoggerFactory_1.LoggerFactory.create("get_staff");
+    try {
+        const contextService = DIContainer_1.DIContainer.get(BookingContextService_1.BookingContextService);
+        const selectionParser = DIContainer_1.DIContainer.get(SelectionParserService_1.SelectionParserService);
+        const bookingContext = yield contextService.getContext(context.userId);
+        node_console_1.default.log("bookingContext", bookingContext);
+        if (!(bookingContext === null || bookingContext === void 0 ? void 0 : bookingContext.serviceId) || !(bookingContext === null || bookingContext === void 0 ? void 0 : bookingContext.categoryId) || !(bookingContext === null || bookingContext === void 0 ? void 0 : bookingContext.branchId)) {
+            return {
+                success: false,
+                error: "Сначала выберите услугу и категорию и филиал."
+            };
+        }
+        const staffs = yield yAdminApi.getStaffByServices(bookingContext.branchId, bookingContext.serviceId);
+        if (staffs.data.length <= 0) {
+            return {
+                success: false,
+                error: "Не удалось подготовить список мастеров"
+            };
+        }
+        const formattedStaff = staffs.data.map((s) => ({
+            id: s.yclients_id,
+            name: s.name,
+            specialization: s.specialization,
+            rating: s.rating,
+            services: s.services.map(service => ({
+                id: service.yclients_id,
+                title: service.title,
+                duration: service.duration,
+                price_min: service.price_min,
+                price_max: service.price_max,
+            }))
+        }));
+        const output = formattedStaff.map(staff => {
+            const servicesText = staff.services.map(service => { var _a, _b; return `    • ${service.title} (ID: ${service.id}, длит: ${service.duration ? service.duration / 60 : ""} мин, цена: ${(_a = service.price_min) !== null && _a !== void 0 ? _a : '—'}–${(_b = service.price_max) !== null && _b !== void 0 ? _b : '—'})`; }).join('\n');
+            return `👤 ${staff.name} (${staff.specialization}, рейтинг: ${staff.rating})
+                  ID: ${staff.id}
+                  Услуги:\n${servicesText}`;
+        }).join('\n\n');
+        const savedContext = yield contextService.updateContext(context.userId, {
+            stage: "selecting_staff"
+        });
+        node_console_1.default.log("конекст обновлен", savedContext);
+        return {
+            success: true,
+            message: `Получен список мастеров ${output}`,
+            next_step: "select_service"
+        };
+    }
+    catch (error) {
+        logger.error("Ошибка выбора услуги", error);
+        return {
+            success: false,
+            error: "Не удалось выбрать услугу."
+        };
+    }
+});
+exports.get_staff = get_staff;
+const select_staff = (context) => __awaiter(void 0, void 0, void 0, function* () {
+    var _a;
+    const logger = LoggerFactory_1.LoggerFactory.create("select_staff");
+    try {
+        const contextService = DIContainer_1.DIContainer.get(BookingContextService_1.BookingContextService);
+        const selectionParser = DIContainer_1.DIContainer.get(SelectionParserService_1.SelectionParserService);
+        const bookingContext = yield contextService.getContext(context.userId);
+        node_console_1.default.log("bookingContext", bookingContext);
+        if (!(bookingContext === null || bookingContext === void 0 ? void 0 : bookingContext.serviceId) || !(bookingContext === null || bookingContext === void 0 ? void 0 : bookingContext.branchId)) {
+            return {
+                success: false,
+                error: "Сначала выберите услугу, филиал и сотрудника."
+            };
+        }
+        const userInput = (_a = context === null || context === void 0 ? void 0 : context.currentHumanMessage) === null || _a === void 0 ? void 0 : _a.content;
+        let selectedStaffId = null;
+        const availableStaff = yield yAdminApi.getStaffByServices(bookingContext.branchId, bookingContext.serviceId);
+        if (availableStaff.data.length <= 0) {
+            return {
+                success: false,
+                error: "Не удалось подготовить список мастеров"
+            };
+        }
+        if (userInput) {
+            const staffForParsing = availableStaff.data.map(staff => ({
+                id: staff.yclients_id,
+                title: staff.name,
+                s: staff.rating,
+                specialization: staff.specialization,
+            }));
+            const lastBotMessage = getLastBotMessage(context);
+            const conversationContext = {
+                lastBotMessage: lastBotMessage,
+                lastUserMessage: userInput.toString(),
+                messageHistory: context.messages.slice(-10), // Последние 6 сообщений
+            };
+            let parseResult = yield selectionParser.parseStaffSelection(userInput.toString(), staffForParsing, conversationContext);
+            if (!parseResult.success || !parseResult.selectedId) {
+                return {
+                    success: false,
+                    needClarification: true,
+                    error: parseResult.explanation
+                };
+            }
+            else {
+                selectedStaffId = parseResult.selectedId;
+            }
+        }
+        if (!selectedStaffId) {
+            return {
+                success: false,
+                needClarification: true,
+                error: "Не указан мастер"
+            };
+        }
+        const staff = availableStaff.data.find(s => {
+            return s.yclients_id.toString() === (selectedStaffId === null || selectedStaffId === void 0 ? void 0 : selectedStaffId.toString());
+        });
+        if (!staff) {
+            return {
+                success: false,
+                error: "Сотрудник не найден."
+            };
+        }
+        yield contextService.updateContext(context.userId, {
+            staffId: selectedStaffId,
+            stage: 'selecting_date'
+        });
+        return {
+            success: true,
+            message: `Выбран мастер: ${selectedStaffId}\n`,
+            next_step: "get_near_staff_slots"
+        };
+    }
+    catch (error) {
+        logger.error("Ошибка выбора мастера", error);
+        return {
+            success: false,
+            error: "Не удалось выбрать мастера."
+        };
+    }
+});
+exports.select_staff = select_staff;
+const get_near_staff_slots = (context, params) => __awaiter(void 0, void 0, void 0, function* () {
+    const logger = LoggerFactory_1.LoggerFactory.create("get_near_staff_slots");
+    try {
+        const contextService = DIContainer_1.DIContainer.get(BookingContextService_1.BookingContextService);
+        const bookingContext = yield contextService.getContext(context.userId);
+        node_console_1.default.log("bookingContext", bookingContext);
+        if (!(bookingContext === null || bookingContext === void 0 ? void 0 : bookingContext.serviceId) || !(bookingContext === null || bookingContext === void 0 ? void 0 : bookingContext.branchId) || !(bookingContext === null || bookingContext === void 0 ? void 0 : bookingContext.staffId)) {
+            return {
+                success: false,
+                error: "Сначала выберите услугу фидиал и сотрудника"
+            };
+        }
+        const staffForService = yield yAdminApi.getStaffServicesSlots(bookingContext.branchId, bookingContext.staffId, bookingContext.serviceId);
+        if (!staffForService.data) {
+            return {
+                success: false,
+                needClarification: true,
+                error: "Нет доступных дней работы"
+            };
+        }
+        const formatted = formatScheduleForAI(staffForService);
+        yield contextService.updateContext(context.userId, {
+            stage: 'selecting_date'
+        });
+        return {
+            success: true,
+            message: formatted,
+            next_step: "select_available_dates"
+        };
+    }
+    catch (error) {
+        logger.error("Ошибка выбора мастера", error);
+        return {
+            success: false,
+            error: "Не удалось выбрать мастера."
+        };
+    }
+});
+exports.get_near_staff_slots = get_near_staff_slots;
+const get_available_times = (context) => __awaiter(void 0, void 0, void 0, function* () {
+    var _a;
+    const logger = LoggerFactory_1.LoggerFactory.create("get_available_times_with_ai");
+    try {
+        const contextService = DIContainer_1.DIContainer.get(BookingContextService_1.BookingContextService);
+        const dateParser = DIContainer_1.DIContainer.get(AIDateParserService_1.AIDateParserService);
+        const bookingContext = yield contextService.getContext(context.userId);
+        if (!bookingContext || !bookingContext.branchId || !bookingContext.serviceId || !bookingContext.staffId) {
+            return {
+                success: false,
+                error: "Не хватает данных для поиска времени."
+            };
+        }
+        const userInput = (_a = context === null || context === void 0 ? void 0 : context.currentHumanMessage) === null || _a === void 0 ? void 0 : _a.content;
+        if (!userInput) {
+            return {
+                success: false,
+                error: "Нет сообщения от пользователя"
+            };
+        }
+        const parsedDateResult = yield dateParser.parseDate(userInput === null || userInput === void 0 ? void 0 : userInput.toString());
+        if (!parsedDateResult.success || !parsedDateResult.date) {
+            return {
+                success: false,
+                error: `Не удалось понять дату "${userInput.toString()}". ${parsedDateResult.error}`,
+            };
+        }
+        const parsedDate = parsedDateResult.date;
+        const today = new Date();
+        today.setHours(3, 0, 0, 0);
+        if (parsedDate < today) {
+            return {
+                success: false,
+                error: "Нельзя записаться на прошедшую дату. Выберите другую дату."
+            };
+        }
+        const targetDate = parsedDate.toISOString().split('T')[0];
+        const staffForService = yield yAdminApi.getStaffServicesSlots(bookingContext.branchId, bookingContext.staffId, bookingContext.serviceId, targetDate, 1);
+        if (!staffForService.data) {
+            return {
+                success: false,
+                needClarification: true,
+                error: "Нет доступных дней работы"
+            };
+        }
+        const scheduleText = formatScheduleForAI(staffForService.data, targetDate);
+        yield contextService.updateContext(context.userId, {
+            selectedDate: parsedDate,
+            stage: 'selecting_time'
+        });
+        return {
+            success: true,
+            message: `Выберите подходящее время: ${scheduleText}`,
+            next_step: "selecting_time"
+        };
+    }
+    catch (error) {
+        logger.error("Ошибка поиска времени с ИИ-парсингом", error);
+        return {
+            success: false,
+            error: "Не удалось найти доступное время. Попробуйте позже."
+        };
+    }
+});
+exports.get_available_times = get_available_times;
+function formatScheduleForAI(data, requestedDate) {
+    if (!data.success || !Array.isArray(data.data)) {
+        return "❌ Расписание недоступно";
+    }
+    const days = data.data;
+    if (days.length === 0) {
+        return "❌ Нет доступных дней для записи";
+    }
+    let result = "";
+    // Проверяем совпадение дат только если requestedDate передан
+    if (requestedDate) {
+        const firstAvailableDate = days[0].date;
+        const isRequestedDateAvailable = firstAvailableDate === requestedDate;
+        if (!isRequestedDateAvailable) {
+            // Форматируем запрашиваемую дату
+            const requestedDateFormatted = new Date(requestedDate).toLocaleDateString('ru-RU', {
+                day: 'numeric',
+                month: 'long',
+                weekday: 'long'
+            });
+            // Форматируем ближайшую доступную дату
+            const nearestDateFormatted = new Date(firstAvailableDate).toLocaleDateString('ru-RU', {
+                day: 'numeric',
+                month: 'long',
+                weekday: 'long'
+            });
+            result += `⚠️ **На выбранную дату (${requestedDateFormatted}) записи нет**\n\n`;
+            result += `✅ **Ближайшая доступная дата: ${nearestDateFormatted}**\n\n`;
+        }
+    }
+    // Основной блок расписания (как был)
+    result += "📅 **ДОСТУПНОЕ РАСПИСАНИЕ**\n\n";
+    days.forEach((day, index) => {
+        const { date, weekday_name, earliest_slot, latest_slot, time_periods } = day;
+        const formattedDate = new Date(date).toLocaleDateString('ru-RU', {
+            day: 'numeric',
+            month: 'long',
+            weekday: 'long'
+        });
+        if (index === 0) {
+            // Первый день — все доступные слоты
+            result += `🔹 **${formattedDate}**\n`;
+            result += `Доступные слоты:\n`;
+            time_periods.forEach((time) => {
+                result += `• ${time}\n`;
+            });
+        }
+        else if (index === 1 || index === 2) {
+            // 2 и 3 день — только раннее и позднее время
+            result += `🔸 **${formattedDate}**\n`;
+            result += `• Есть окошки после ${earliest_slot} и до ${latest_slot}\n`;
+        }
+        else {
+            // Остальные — только дата
+            result += `▫️ **${formattedDate}**\n`;
+        }
+        result += `\n`;
+    });
+    return result.trim();
+}
 function getLastBotMessage(context) {
     var _a;
     let lastBotMessage = "";

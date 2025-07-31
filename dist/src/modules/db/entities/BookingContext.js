@@ -47,7 +47,7 @@ __decorate([
     __metadata("design:type", String)
 ], BookingContext.prototype, "selectedTime", void 0);
 __decorate([
-    (0, typeorm_1.Column)({ type: 'enum', enum: ['selecting_branch', 'selecting_category', 'selecting_service', 'selecting_staff', 'ready_for_date', 'selecting_time', 'ready_for_booking'], default: 'selecting_branch' }),
+    (0, typeorm_1.Column)({ type: 'enum', enum: ['selecting_branch', 'selecting_category', 'selecting_service', 'selecting_staff', 'selecting_date', 'selecting_time', 'ready_for_booking'], default: 'selecting_branch' }),
     __metadata("design:type", String)
 ], BookingContext.prototype, "stage", void 0);
 __decorate([

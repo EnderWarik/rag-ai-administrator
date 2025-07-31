@@ -106,10 +106,30 @@ export interface IRecord {
 }
 
 export interface IRecordsResponse {
-    records: IRecord[];
-    total: number;
-    page: number;
-    totalPages: number;
+    records: {
+        id: string;
+        company_id: string;
+        staff_id: string;
+        date: string; // ISO строка
+        datetime: string; // ISO строка
+        comment: string | null;
+        online: boolean;
+        seance_length: number;
+        company: {
+            title: string;
+            address: string;
+        };
+        staff: {
+            name: string;
+            specialization: string;
+        };
+        services: {
+            title: string;
+            cost: number;
+            discount: number;
+            amount: number;
+        }[];
+    }[];
 }
 
 export interface IUpdateRecordData {

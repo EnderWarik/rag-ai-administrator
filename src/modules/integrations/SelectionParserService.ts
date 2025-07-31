@@ -186,7 +186,6 @@ ${optionsList}
 
             if (conversationContext.messageHistory && conversationContext.messageHistory.length > 0) {
                 const recentHistory = conversationContext.messageHistory
-                    .slice(-4) // Берем последние 4 сообщения
                     .map(msg => `${msg.getType() === 'human' ? 'Пользователь' : 'Бот'}: "${msg.content}"`)
                     .join('\n');
                 prompt += `\n\nИСТОРИЯ СООБЩЕНИЙ:\n${recentHistory}`;

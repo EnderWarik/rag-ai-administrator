@@ -99,20 +99,18 @@ class YadminApiClient {
             });
         });
     }
-    // 4. Получение мастеров для услуги
     getStaffByServices(companyId, yclientsServiceIds) {
         return __awaiter(this, void 0, void 0, function* () {
             return this.makeRequest({
                 method: 'POST',
-                url: `/api/companies/${companyId}/services/staff`,
+                url: `/api/v1/companies/${companyId}/services/staff`,
                 data: {
                     yclients_service_ids: yclientsServiceIds
                 }
             });
         });
     }
-    // 5. Получение рабочих дней мастера
-    getStaffWorkingDays(staffId, month, year) {
+    getStaffWorkingDays(companyId, staffId, serviceIds, month, year) {
         return __awaiter(this, void 0, void 0, function* () {
             const params = new URLSearchParams();
             if (month)
@@ -120,8 +118,29 @@ class YadminApiClient {
             if (year)
                 params.append('year', year.toString());
             return this.makeRequest({
-                method: 'GET',
-                url: `/api/v1/staff/${staffId}/working-days?${params.toString()}`
+                method: 'POST',
+                url: `/api/v1/companies/${companyId}/staff/${staffId}/working-days?${params.toString()}`,
+                data: {
+                    yclients_service_ids: serviceIds
+                }
+            });
+        });
+    }
+    getStaffServicesSlots(companyId, staffId, serviceIds, start_from_date, days_to_find) {
+        return __awaiter(this, void 0, void 0, function* () {
+            const data = {
+                yclients_service_ids: serviceIds,
+            };
+            // @ts-ignore
+            if (start_from_date)
+                data.start_from_date = start_from_date;
+            // @ts-ignore
+            if (days_to_find)
+                data.days_to_find = days_to_find;
+            return this.makeRequest({
+                method: 'POST',
+                url: `/api/v1/companies/${companyId}/staff/${staffId}/slots`,
+                data: data
             });
         });
     }

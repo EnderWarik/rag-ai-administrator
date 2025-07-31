@@ -13,6 +13,7 @@ import YadminApiClient from "@/modules/integrations/yadmin/YadminApiClient";
 import console from "node:console";
 
 
+
 const envConfigManager = new EnvConfigManager();
 const yAdminApi = YadminApiClientFactory.create(envConfigManager.getYAdminApiConfig())
 
@@ -817,13 +818,552 @@ export const get_near_staff_slots = async (context: EnhancedState, params: {
     }
 }
 
-function formatScheduleForAI(data: any): string {
+
+export const get_available_times = async (context: EnhancedState) =>
+{
+    const logger = LoggerFactory.create("get_available_times_with_ai");
+
+    try {
+        const contextService = DIContainer.get<BookingContextService>(BookingContextService);
+        const dateParser = DIContainer.get<AIDateParserService>(AIDateParserService);
+
+        const bookingContext = await contextService.getContext(context.userId);
+        if (!bookingContext || !bookingContext.branchId || !bookingContext.serviceId || !bookingContext.staffId) {
+            return {
+                success: false,
+                error: "Не хватает данных для поиска времени."
+            };
+        }
+
+        const userInput = context?.currentHumanMessage?.content;
+
+        if(!userInput) {
+            return {
+                success: false,
+                error: "Нет сообщения от пользователя"
+            };
+        }
+
+        const lastBotMessage = getLastBotMessage(context);
+
+        const conversationContext: ConversationContext = {
+            lastBotMessage: lastBotMessage,
+            lastUserMessage: userInput.toString(),
+            messageHistory: context.messages.slice(-10),
+        };
+
+        const parsedDateResult = await dateParser.parseDateAndTime(userInput?.toString(), conversationContext);
+
+        if (!parsedDateResult.success || !parsedDateResult.date) {
+            return {
+                success: false,
+                error: `Не удалось понять дату "${userInput.toString()}". ${parsedDateResult.error}`,
+            };
+        }
+
+        const parsedDate = parsedDateResult.date;
+
+        const today = new Date();
+        today.setHours(3, 0, 0, 0);
+
+        if (parsedDate < today) {
+            return {
+                success: false,
+                error: "Нельзя записаться на прошедшую дату. Выберите другую дату."
+            };
+        }
+
+        const targetDate = parsedDate.toString();
+
+
+        const staffForService = await yAdminApi.getStaffServicesSlots(
+            bookingContext.branchId,
+            bookingContext.staffId,
+            bookingContext.serviceId,
+            targetDate,
+            1
+        );
+
+        if(!staffForService.data) {
+            return {
+                success: false,
+                needClarification: true,
+                error: "Нет доступных дней работы"
+            };
+        }
+
+        const scheduleText = formatScheduleForAI(staffForService, targetDate);
+
+        await contextService.updateContext(context.userId, {
+            selectedDate: parsedDate,
+            stage: 'selecting_time'
+        });
+
+        return {
+            success: true,
+            message: `Выберите подходящее время: ${scheduleText}`,
+            next_step: "selecting_time"
+        };
+
+    } catch (error) {
+        logger.error("Ошибка поиска времени с ИИ-парсингом", error as Error);
+        return {
+            success: false,
+            error: "Не удалось найти доступное время. Попробуйте позже."
+        };
+    }
+}
+
+
+export const select_time = async (context: EnhancedState) =>
+{
+    const logger = LoggerFactory.create("select_time");
+
+    try {
+
+        const contextService = DIContainer.get<BookingContextService>(BookingContextService);
+        const dateParser = DIContainer.get<AIDateParserService>(AIDateParserService);
+
+        // Получаем контекст записи
+        const bookingContext = await contextService.getContext(context.userId);
+        if (!bookingContext || !bookingContext.selectedDate || bookingContext.stage !== 'selecting_time') {
+            return {
+                success: false,
+                error: "Сначала выберите дату и получите доступное время."
+            };
+        }
+        console.log("контекст,", bookingContext)
+
+        const userInput = context?.currentHumanMessage?.content;
+
+        if (userInput) {
+            const targetDate = bookingContext.selectedDate.toString();
+            const availableSlots = await yAdminApi.getStaffServicesSlots(
+                bookingContext.branchId!,
+                bookingContext.staffId!,
+                bookingContext.serviceId!,
+                targetDate,
+                1
+            );
+
+            const scheduleText = formatScheduleForAI(availableSlots, targetDate);
+
+            if(!availableSlots.data) {
+                return {
+                    success: false,
+                    needClarification: true,
+                    error: "Нет доступных дней работы"
+                };
+            }
+
+            const lastBotMessage = getLastBotMessage(context);
+
+            const conversationContext: ConversationContext = {
+                lastBotMessage: lastBotMessage,
+                lastUserMessage: userInput.toString(),
+                messageHistory: context.messages.slice(-10),
+            };
+
+            let parseResult =  await dateParser.parseDateAndTime(userInput.toString(), conversationContext, scheduleText);
+
+
+            if (!parseResult.success || !parseResult.time) {
+                return {
+                    success: false,
+                    needClarification: true,
+                    error: "Не удалось определить выбранное время",
+                };
+            }
+
+                // // Находим соответствующий слот
+                // const selectedSlot = availableSlots.find(slot => slot.id === parseResult.selectedId.toString());
+                // if (selectedSlot) {
+                //     selectedTime = selectedSlot.description;
+                // }
+
+            await contextService.updateContext(context.userId, {
+                selectedTime: parseResult.time,
+                stage: 'ready_for_booking'
+            });
+
+            return {
+                success: true,
+                message: `Выбрано время: ${parseResult.time}\n\nТеперь укажите ваши данные для записи:\n- Имя\n- Телефон\n- Комментарий (необязательно)`,
+                ready_for_booking: true,
+                next_step: "book_appointment"
+            };
+
+        }
+    } catch (error) {
+        logger.error("Ошибка поиска времени с ИИ-парсингом", error as Error);
+        return {
+            success: false,
+            error: "Не удалось найти доступное время. Попробуйте позже."
+        };
+    }
+
+
+}
+
+
+export const book_appointment = async (context: EnhancedState, params: {
+    client_name: string;
+    client_phone: string;
+    comment?: string;
+}) =>
+{
+    const logger = LoggerFactory.create("book_appointment");
+
+    try {
+        const contextService = DIContainer.get<BookingContextService>(BookingContextService);
+        const bookingContext = await contextService.getContext(context.userId);
+
+        console.log(bookingContext)
+
+        if (!bookingContext || !bookingContext.branchId || !bookingContext.serviceId ||
+            !bookingContext.staffId || !bookingContext.selectedDate) {
+            return {
+                success: false,
+                error: "Не хватает данных для записи. Начните процесс заново."
+            };
+        }
+
+
+        const selectedTime = bookingContext.selectedTime;
+
+        if (!selectedTime) {
+            return {
+                success: false,
+                error: "Не указано время записи."
+            };
+        }
+
+        const selectedDate = new Date(bookingContext.selectedDate);
+        const datetime = `${selectedDate.toISOString().split('T')[0]}T${selectedTime}+03:00`;
+
+
+        const userService = new UserService();
+
+        const user = await userService.findUser({
+            id: parseFloat(context.userId),
+            platform: context.platform
+        });
+
+        let phoneNumber = params.client_phone
+        let name = params.client_name
+
+        if(user) {
+            if(user.firstName) name = user.firstName;
+
+            const phoneRegex = /^\+7\d{10}$/;
+            if (user.phoneNumber) {
+                if(!phoneRegex.test(user.phoneNumber)) {
+                    const updatedUser = await userService.updateUser(user.id, {
+                        phoneNumber: phoneNumber
+                    });
+                }
+                else {
+                    phoneNumber = user.phoneNumber;
+                }
+
+            }
+        }
+        const bookingData = {
+            phone: normalizePhoneNumber(phoneNumber),
+            fullname: name,
+            email: "nety@nety.ru",
+            service_ids: bookingContext.serviceId,
+            staff_id: bookingContext.staffId.toString(),
+            datetime: datetime,
+            comment: params.comment || "",
+        };
+
+        const result = await yAdminApi.bookRecord(bookingContext.branchId, bookingData)
+
+        console.log("result", result)
+        if (!result.success || Array.isArray(result.data)) {
+            return {
+                success: false,
+                error: result.error || "Не удалось создать запись"
+            };
+        }
+
+
+        await contextService.clearContext(context.userId);
+
+        logger.info("Запись успешно создана", {
+            booking_id: result.data?.record_id,
+            client_phone: params.client_phone,
+            datetime: datetime
+        });
+
+
+        let messageText = ""
+        messageText += "🎉 Запись создана успешно!\n"
+        messageText += `📋 Номер записи: ${result.data.record_id}`
+        messageText += `📅 Дата и время: ${formatDateForUser(selectedDate)} в ${selectedTime}`
+        messageText += `🏢 Филиал: ${result.data.branch.name}`
+        messageText += `📍 Адрес: ${result.data.branch.address}`
+        messageText += ` ‍💼 Мастер: ${result.data.staff.name}`
+
+        for(const service of result.data.services) {
+            messageText += `  💼 Услуга: ${service.title}`
+
+        }
+        messageText += `💰 Стоимость: ${ result.data.total_price} рублей`
+        messageText += `⏱️ Время: ${ result.data.total_duration/60} минут`
+        messageText += `👤 Клиент: ${params.client_name}`
+        messageText += `📞 Телефон: ${params.client_phone}`
+        messageText += `Ждем вас! 😊`
+
+        return {
+            success: true,
+            message: messageText,
+        };
+
+    } catch (error) {
+        logger.error("Ошибка создания записи", error as Error);
+        return {
+            success: false,
+            error: "Не удалось создать запись. Попробуйте позже или обратитесь к администратору."
+        };
+    }
+}
+
+
+export const get_client_bookings = async (context: EnhancedState, params: {
+    client_phone: string;
+}) =>
+{
+    const logger = LoggerFactory.create("get_client_bookings");
+
+    try {
+        const fetchResult = await yAdminApi.getClientRecords(params.client_phone);
+
+        if (!fetchResult.success) {
+            return {
+                success: false,
+                error: fetchResult.error
+            };
+        }
+
+        const bookings = fetchResult.data;
+
+        if (Array.isArray(bookings) && bookings.length === 0 || ( !Array.isArray(bookings) && bookings.records.length === 0) ){
+            return {
+                success: true,
+                message: `У Вас пока нет записей`,
+                bookings: []
+            };
+        }
+
+        //@ts-ignore
+        const formattedBookings = bookings.records.map((booking: any) => {
+            return {
+                address: booking.company?.address,
+                date: booking.date,
+                time: booking.datetime,
+                master_name: booking.staff.name,
+                services: booking.services.map((service: { id: any; title: any; cost: any; }) => ({
+                    title: service.title,
+                    cost: service.cost
+                })),
+                total_cost: booking.services.reduce((sum: any, s: { cost: any; }) => sum + s.cost, 0),
+                duration: Math.floor(booking.seance_length / 60),
+            };
+        })
+
+        console.log(formattedBookings)
+        let message = `Вот Ваши записи:\n\n`;
+
+        formattedBookings.forEach((booking: { services: any[]; date: any; time: any; master_name: any; address: any; }, index: number) => {
+            const services = booking.services.map(s => s.title).join(', ');
+            message += `${index + 1}. ${booking.date} в ${booking.time}\n`;
+            message += `   ${services}\n`;
+            message += `   Мастер: ${booking.master_name}\n`;
+            message += `   Адрес: ${booking.address}\n\n`;
+        });
+
+        return {
+            success: true,
+            message,
+        };
+
+    } catch (error) {
+        logger.error("Ошибка получения записей клиента", error as Error);
+        return {
+            success: false,
+            error: "Не удалось найти записи. Попробуйте позже или обратитесь к администратору."
+        };
+    }
+};
+
+
+export const cancel_booking = async (context: EnhancedState, params: {
+    client_phone: string;
+}) =>
+{
+    const logger = LoggerFactory.create("cancel_booking");
+
+    try {
+        const yclientsAPI = DIContainer.get<YClientsAPI>(YClientsAPI);
+        let userInput = context?.currentHumanMessage?.content;
+
+        const fetchResult = await yAdminApi.getClientRecords(params.client_phone);
+
+
+        const bookings = fetchResult.data;
+
+        if (Array.isArray(bookings) && bookings.length === 0 || ( !Array.isArray(bookings) && bookings.records.length === 0) ){
+            return {
+                success: true,
+                message: `У Вас пока нет записей`,
+                bookings: []
+            };
+        }
+
+
+        //@ts-ignore
+        const formattedBookings = bookings.records.map((booking: any) => {
+            return {
+                yclients_id: booking.yclients_id,
+                company_yclients_id: booking.company_yclients_id,
+                address: booking.company?.address,
+                date: booking.date,
+                time: booking.datetime,
+                master_name: booking.staff.name,
+                services: booking.services.map((service: { id: any; title: any; cost: any; }) => ({
+                    title: service.title,
+                    cost: service.cost
+                })),
+                total_cost: booking.services.reduce((sum: any, s: { cost: any; }) => sum + s.cost, 0),
+                duration: Math.floor(booking.seance_length / 60),
+            };
+        })
+        if (!userInput) {
+            userInput = ""
+        }
+
+
+        let selectedCanselBookingId: number | null = await selectBookingIdFromInput(
+            userInput.toString(),
+            formattedBookings,
+            context
+        );
+
+        const bookingToCancel = formattedBookings.find(
+            (booking: { yclients_id: number | null; }) => booking.yclients_id === selectedCanselBookingId
+        );
+
+
+        if(!bookingToCancel) {
+            return {
+                success: false,
+                error: "Не удалось найти выбранную запись"
+            };
+        }
+        console.log(bookingToCancel)
+        const canselResult = await yAdminApi.deleteRecord(bookingToCancel.company_yclients_id, bookingToCancel.yclients_id)
+
+        if (!canselResult.success) {
+            return {
+                success: false,
+                error: canselResult.error || "Не удалось отменить запись. Обратитесь к администратору."
+            };
+        }
+
+        return {
+            success: true,
+            message: "✅ Запись отменена успешно!"
+        };
+
+    } catch (error) {
+        logger.error("Ошибка отмены записи", error as Error);
+        return {
+            success: false,
+            error: "Не удалось отменить запись. Обратитесь к администратору."
+        };
+    }
+};
+
+
+export const selectBookingIdFromInput = async (
+    userInput: string | null,
+    bookings: any[],
+    context: EnhancedState
+): Promise<number | null> =>
+{
+    if (!userInput) return null;
+
+    const selectionParser = DIContainer.get<SelectionParserService>(SelectionParserService);
+
+    const bookingsForParsing = bookings.map((booking) => ({
+        id: booking.yclients_id,
+        title: booking.services.map((s: { title: any; }) => s.title).join(', '),
+        description: `TIME: ${booking.date} в ${booking.time}\nМастер: ${booking.master_name}\nФилиал: ${booking.branch_name}`
+    }));
+
+
+    const lastBotMessage = getLastBotMessage(context);
+
+    const conversationContext: ConversationContext = {
+        lastBotMessage: lastBotMessage,
+        lastUserMessage: userInput.toString(),
+        messageHistory: context.messages.slice(-12),
+    };
+
+    const parseResult = await selectionParser.parseServiceSelection(
+        userInput.toString(),
+        bookingsForParsing,
+        conversationContext
+    );
+
+    return parseResult.success && parseResult.selectedId
+        ? parseResult.selectedId
+        : null;
+};
+
+
+
+function formatScheduleForAI(data: any, requestedDate?: string): string {
     if (!data.success || !Array.isArray(data.data)) {
         return "❌ Расписание недоступно";
     }
 
     const days = data.data;
-    let result = "📅 **ДОСТУПНОЕ РАСПИСАНИЕ**\n\n";
+    if (days.length === 0) {
+        return "❌ Нет доступных дней для записи";
+    }
+
+    let result = "";
+
+    // Проверяем совпадение дат только если requestedDate передан
+    if (requestedDate) {
+        const firstAvailableDate = days[0].date;
+        const isRequestedDateAvailable = firstAvailableDate === requestedDate;
+
+        if (!isRequestedDateAvailable) {
+            // Форматируем запрашиваемую дату
+            const requestedDateFormatted = new Date(requestedDate).toLocaleDateString('ru-RU', {
+                day: 'numeric',
+                month: 'long',
+                weekday: 'long'
+            });
+
+            // Форматируем ближайшую доступную дату
+            const nearestDateFormatted = new Date(firstAvailableDate).toLocaleDateString('ru-RU', {
+                day: 'numeric',
+                month: 'long',
+                weekday: 'long'
+            });
+
+            result += `⚠️ **На выбранную дату (${requestedDateFormatted}) записи нет**\n\n`;
+            result += `✅ **Ближайшая доступная дата: ${nearestDateFormatted}**\n\n`;
+        }
+    }
+
+    // Основной блок расписания (как был)
+    result += "📅 **ДОСТУПНОЕ РАСПИСАНИЕ**\n\n";
 
     days.forEach((day: any, index: number) => {
         const { date, weekday_name, earliest_slot, latest_slot, time_periods } = day;
@@ -844,7 +1384,7 @@ function formatScheduleForAI(data: any): string {
         } else if (index === 1 || index === 2) {
             // 2 и 3 день — только раннее и позднее время
             result += `🔸 **${formattedDate}**\n`;
-            result += `• С ${earliest_slot} до ${latest_slot}\n`;
+            result += `• Есть окошки после ${earliest_slot} и до ${latest_slot}\n`;
         } else {
             // Остальные — только дата
             result += `▫️ **${formattedDate}**\n`;
@@ -855,8 +1395,6 @@ function formatScheduleForAI(data: any): string {
 
     return result.trim();
 }
-
-
 
 function getLastBotMessage(context: EnhancedState ): string {
     let lastBotMessage = "";
@@ -871,3 +1409,28 @@ function getLastBotMessage(context: EnhancedState ): string {
 
     return lastBotMessage
 }
+
+function normalizePhoneNumber(phone: string): string {
+    const digitsOnly = phone.replace(/\D/g, '');
+
+    if (digitsOnly.length === 11 && digitsOnly.startsWith('8')) {
+        return '+7' + digitsOnly.substring(1);
+    } else if (digitsOnly.length === 11 && digitsOnly.startsWith('7')) {
+        return '+' + digitsOnly;
+    } else if (digitsOnly.length === 10) {
+        return '+7' + digitsOnly;
+    }
+
+    return phone;
+}
+
+
+function formatDateForUser(date: Date): string {
+    const options: Intl.DateTimeFormatOptions = {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long'
+    };
+    return date.toLocaleDateString('ru-RU', options);
+}
+

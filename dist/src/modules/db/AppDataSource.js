@@ -63,9 +63,8 @@ exports.AppDataSource = new typeorm_1.DataSource({
     entities: isDevelopment
         ? [Conversation_1.Conversation, Summary_1.Summary, User_1.User, BookingContext_1.BookingContext]
         : ['dist/src/modules/db/entities/*.js'], // для продакшена указываем скомпилированные файлы
-    //'src/modules/db/migrations/*.ts'
     migrations: isDevelopment
-        ? []
+        ? ['src/modules/db/migrations/*.ts']
         : ['dist/src/modules/db/migrations/*.js'], // для продакшена тоже .js файлы
     synchronize: false,
     logging: false,

@@ -41,10 +41,16 @@ systemPrompt: |
   🔹 **ШАГ 4:** Выбор услуги → select_service → ОБЯЗАТЕЛЬНО вызывай эту функцию при любом выборе зоны
   🔹 **ШАГ 5:** Уточни у пользователя, хочет ли он записаться еще на услуги? если да, вернись к ШАГ 4
   🔹 **ШАГ 6:** Получение мастеров → get_staff → возвращает мастеров
-  🔹 **ШАГ 7:** Выбор мастера → select_staff → вызови сразу get_near_staff_slots
-  🔹 **ШАГ 8:** Указание даты → get_available_times → возвращает слоты времени
-  🔹 **ШАГ 9:** Финальная запись → book_appointment → создает запись
-
+  🔹 **ШАГ 7:** Выбор мастера → select_staff → вызови сразу get_near_staff_slots 
+  🔹 **ШАГ 8:** Если выбрана дата и время то пропусти этот шаг. Указание даты → get_available_times → возвращает слоты времени
+  🔹 **ШАГ 9:** Выбор времени -> select_time -> уточни у клиента имя и номер в формате +7XXXXXXXXXX
+  🔹 **ШАГ 10:** Финальная запись → book_appointment → создает запись
+  
+  
+  # КАСКАДНЫЙ ФЛОУ ОТМЕНЫ ЗАПИСИ:
+  🔹 **ШАГ 1:** Получи список услуг клиента → get_client_bookings → спроси какую отменить
+  🔹 **ШАГ 2:** Вызов отмены функции → cancel_booking → вернет статус
+  
   # КРИТИЧЕСКИ ВАЖНЫЕ ПРАВИЛА ВЫЗОВА ФУНКЦИЙ:
   
   1. **НИКОГДА не сочетай вызов функции с текстом**
@@ -230,109 +236,89 @@ functions:
       - "Когда сотрудник работает?"
       - "Какие ближайшиее дни для записи?"
 
-#  - name: get_available_times
-#    description: Получение доступного времени на указанную дату - возвращает свободные слоты
-#    enabled: true
-#    parameters:
-#      - name: date_input
-#        type: string
-#        description: Дата в любом формате (завтра, понедельник, 25 июня, 2025-06-25)
-#        required: true
-#    conditions:
-#      - type: keyword
-#        value: ["завтра", "послезавтра", "понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье", "числа", "июня", "июля", "августа", "время", "дата"]
-#        operator: contains
-#        score: 10
-#    examples:
-#      - "Завтра"
-#      - "В понедельник"
-#      - "25 июня"
-#      - "Когда есть время?"
+  - name: get_available_times
+    description: Получение доступного времени на указанную дату - возвращает свободные слоты
+    enabled: true
+    conditions:
+      - type: keyword
+        value: ["завтра", "послезавтра", "понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье", "числа", "июня", "июля", "августа", "время", "дата"]
+    examples:
+      - "Завтра"
+      - "В понедельник"
+      - "25 июня"
 
-#  - name: book_appointment
-#    description: Финальное создание записи с выбранным временем и контактными данными
-#    enabled: true
-#    parameters:
-#      - name: selected_time
-#        type: string
-#        description: Выбранное время в формате HH:MM из доступных слотов
-#        required: true
-#      - name: client_name
-#        type: string
-#        description: Имя клиента
-#        required: true
-#      - name: client_phone
-#        type: string
-#        description: Номер телефона клиента
-#        required: true
-#      - name: comment
-#        type: string
-#        description: Комментарий к записи
-#        required: false
-#    conditions:
-#      - type: keyword
-#        value: ["записать", "подтвердить", "создать запись", "в", "время", "меня зовут", "мой телефон"]
-#        operator: contains
-#        score: 10
-#    examples:
-#      - "Записать на 14:30, меня зовут Анна, телефон +79001234567"
-#      - "Подтвердить запись в 15:00"
+  - name: select_time
+    description: Выбор времени записи
+    enabled: true
+    examples:
+      - "В 11"
+      - "После обеда в 14 00"
+      - "в четыре часа"
+
+  - name: book_appointment
+    description: Финальное создание записи с контактными данными
+    enabled: true
+    parameters:
+      - name: client_name
+        type: string
+        description: Имя клиента
+        required: true
+      - name: client_phone
+        type: string
+        description: Номер телефона клиента
+        required: true
+      - name: comment
+        type: string
+        description: Комментарий к записи
+        required: false
+    conditions:
+      - type: keyword
+        value: ["записать", "подтвердить", "создать запись", "в", "время", "меня зовут", "мой телефон"]
+        operator: contains
+        score: 10
+    examples:
+      - "Записать на 14:30, меня зовут Анна, телефон +79001234567"
+      - "Подтвердить запись в 15:00"
+
+
+  # ФУНКЦИИ ДЛЯ РАБОТЫ С СУЩЕСТВУЮЩИМИ ЗАПИСЯМИ
+
+  - name: get_client_bookings
+    description: Получить все записи клиента по номеру телефона - показать список записей
+    enabled: true
+    parameters:
+      - name: client_phone
+        type: string
+        description: Номер телефона клиента в формате +7##########
+        required: true
+    conditions:
+      - type: keyword
+        value: ["моя запись", "мои записи", "проверить запись", "когда я записан", "найти запись", "мои визиты", "посмотреть записи"]
+        operator: contains
+        score: 8
+    examples:
+      - "Проверить мою запись по номеру +79001234567"
+      - "Когда я записан?"
+      - "Хочу посмотреть свои записи"
+
 #
-#
-#  # ФУНКЦИИ ДЛЯ РАБОТЫ С СУЩЕСТВУЮЩИМИ ЗАПИСЯМИ
-#
-#  - name: get_client_bookings
-#    description: Получить все записи клиента по номеру телефона - показать список предстоящих и прошлых записей
-#    enabled: true
-#    parameters:
-#      - name: client_phone
-#        type: string
-#        description: Номер телефона клиента в любом формате
-#        required: true
-#      - name: date_from
-#        type: string
-#        description: Дата начала поиска в формате YYYY-MM-DD (опционально)
-#        required: false
-#      - name: date_to
-#        type: string
-#        description: Дата окончания поиска в формате YYYY-MM-DD (опционально)
-#        required: false
-#    conditions:
-#      - type: keyword
-#        value: ["моя запись", "мои записи", "проверить запись", "когда я записан", "найти запись", "мои визиты", "посмотреть записи"]
-#        operator: contains
-#        score: 8
-#    examples:
-#      - "Проверить мою запись по номеру +79001234567"
-#      - "Когда я записан?"
-#      - "Хочу посмотреть свои записи"
-#
-#
-#  - name: cancel_booking
-#    description: Отменить конкретную запись клиента по ID записи
-#    enabled: true
-#    parameters:
-#      - name: booking_id
-#        type: number
-#        description: ID записи для отмены
-#        required: true
-#      - name: client_phone
-#        type: string
-#        description: Номер телефона клиента для подтверждения
-#        required: true
-#      - name: reason
-#        type: string
-#        description: Причина отмены (опционально)
-#        required: false
-#    conditions:
-#      - type: keyword
-#        value: ["отменить запись", "отмена", "не смогу прийти", "отменяю", "удалить запись"]
-#        operator: contains
-#        score: 10
-#    examples:
-#      - "Отменить запись номер 123456"
-#      - "Не смогу прийти завтра"
-#
+  - name: cancel_booking
+    description: Отменить конкретную запись клиента
+    enabled: true
+    parameters:
+      - name: client_phone
+        type: string
+        description: Номер телефона клиента для подтверждения
+        required: true
+    conditions:
+      - type: keyword
+        value: ["отменить запись", "отмена", "не смогу прийти", "отменяю", "удалить запись"]
+        operator: contains
+        score: 10
+    examples:
+      - "Отменить запись номер 123456"
+      - "Не смогу прийти завтра"
+
 #  - name: update_booking
 #    description: Перенести запись на другое время или к другому мастеру
 #    enabled: true

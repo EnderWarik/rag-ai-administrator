@@ -25,7 +25,7 @@ class MessageHandler {
     handleMessage(message) {
         return __awaiter(this, void 0, void 0, function* () {
             const startTime = Date.now();
-            yield this.userService.deleteUser(33);
+            yield this.userService.deleteUser(36);
             try {
                 this.logger.debug("Начало обработки сообщения", {
                     userId: message.userId,
