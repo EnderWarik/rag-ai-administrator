@@ -70,7 +70,7 @@ export class MemoryManager {
                 await this.shortTermStorage.clearOldMessages({
                     userId,
                     platform,
-                    keepLast: Math.floor(this.config.shortTerm.summaryTrigger / 2)
+                    keepLast: halfTrigger
                 });
             }
 

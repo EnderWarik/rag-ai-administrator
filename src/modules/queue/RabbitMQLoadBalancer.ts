@@ -233,7 +233,7 @@ export class RabbitMQLoadBalancer {
     private startMonitoring(): void {
         this.checkInterval = setInterval(async () => {
             try {
-                await this.checkAndScale();
+                // await this.checkAndScale();
                 const data = this.getMetrics();
                 DomainEvents.publish("QueueMetric", data);
             } catch (error) {

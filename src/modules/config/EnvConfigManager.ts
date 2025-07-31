@@ -18,6 +18,7 @@ import {ILoadBalancerConfig} from "@/modules/queue/interfaces/ILoadBalancerConfi
 import {IQdrantConfig} from "@/modules/memory/interfaces/IQdrantConfig";
 import {IYClientsConfig} from "@/modules/integrations/y2clients/interfaces/IYClientsConfig";
 import {IEnabledFunctionConfig} from "@/modules/config/interfaces/IEnabledFunctionConfig";
+import {IYclientsApiClientConfig} from "@/modules/integrations/yadmin/interfaces";
 
 export class EnvConfigManager {
 
@@ -27,6 +28,20 @@ export class EnvConfigManager {
         this.logger = LoggerFactory.create(this.constructor.name);
     }
 
+    getYAdminApiConfig(): IYclientsApiClientConfig {
+        this.validateEnvKeys(
+            [
+                "YADMIN_URL",
+                "YADMIN_TOKEN",
+            ])
+        return {
+            baseURL: process.env.YADMIN_URL!,
+            apiKey: process.env.YADMIN_TOKEN!,
+            timeout: 10000,
+            retries: 3,
+        }
+
+    }
     getEnableFunctionsConfig(): IEnabledFunctionConfig {
         this.validateEnvKeys(
             [

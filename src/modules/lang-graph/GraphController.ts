@@ -113,6 +113,7 @@ export class GraphController {
     private async buildAndCompileGraph(): Promise<CompiledStateGraph<any, any, any, any, any, any>> {
         try {
             const tools = this.toolsManager.getFunctionTools();
+            // console.log(tools)
             // @ts-ignore
             const model = this.aiModel.bindTools(tools);
 
@@ -210,13 +211,30 @@ export class GraphController {
                     const shouldSummarize = this.memoryConfig.summary.enabled &&
                         messages.length >= this.memoryConfig.shortTerm.summaryTrigger;
 
-                    if (response.content && !this.isToolCall(response)) {
+
+                    if (response.tool_calls && response.tool_calls.length > 0 && response.content) {
+                        this.logger.warn("ИИ попытался вызвать функцию И написать текст одновременно. Очищаем текст.");
+                        const cleanResponse = new AIMessage({
+                            content: "", // Убираем текст
+                            tool_calls: response.tool_calls,
+                            id: response.id,
+                            name: response.name
+                        });
+
+                        return {
+                            messages: [cleanResponse],
+                            shouldSummarize
+                        };
+                    }
+
+                    if (response.content  && !this.isToolCall(response)) {
                         await this.memoryManager.saveMessage(
                             state.userId,
                             state.platform,
                             new AIMessage(response)
                         );
                     }
+
                     return {
                         messages: [response],
                         shouldSummarize
@@ -239,7 +257,7 @@ export class GraphController {
 
                 // this.toolsManager.setCurrentContext(state);
 
-                const tools = this.toolsManager.getFunctionTools();
+                // const tools = this.toolsManager.getFunctionTools();
                 const toolMessages = [];
 
                 for (const toolCall of lastMessage.tool_calls) {
@@ -256,6 +274,12 @@ export class GraphController {
                             name: toolCall.name,
                             status: "success"
                         });
+
+                        await this.memoryManager.saveMessage(
+                            state.userId,
+                            state.platform,
+                            toolMessage
+                        );
 
                         toolMessages.push(toolMessage);
                     } catch (error) {

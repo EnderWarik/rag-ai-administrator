@@ -31,6 +31,32 @@ export class BookingContextService {
         }
     }
 
+    async addServiceToContext(userId: string, serviceId: number, stage?: string): Promise<BookingContext> {
+        const existing = await this.getContext(userId);
+
+        if (existing) {
+            const currentServices = existing.serviceId || [];
+
+            // Добавляем услугу только если её ещё нет в списке
+            if (!currentServices.includes(serviceId)) {
+                existing.serviceId = [...currentServices, serviceId];
+            }
+
+            // Обновляем stage если передан
+            if (stage) {
+                existing.stage = stage;
+            }
+
+            return await this.contextRepo.save(existing);
+        } else {
+            return await this.contextRepo.save({
+                userId,
+                serviceId: [serviceId],
+                stage: stage || 'selecting_service'
+            } as BookingContext);
+        }
+    }
+
     async clearContext(userId: string): Promise<void> {
         await this.contextRepo.delete({userId});
         this.logger.debug(`Контекст очищен для пользователя ${userId}`);

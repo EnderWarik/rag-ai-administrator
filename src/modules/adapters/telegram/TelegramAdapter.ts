@@ -67,6 +67,22 @@ export class TelegramAdapter implements IInputMessageAdapter {
 
     private setupHandlers(): void {
 
+//         this.bot.start(async (ctx) => {
+//             const welcomeMessage = `
+// Привет, я Юлия, как к вам могу обращаться ?`;
+//
+//             await ctx.reply(welcomeMessage);
+//             this.logger.info(`[start] Приветственное сообщение отправлено пользователю ${ctx.from?.id}`);
+//         });
+
+        this.bot.use(async (ctx, next) => {
+            const adminGroupId = process.env.TELEGRAM_SUPERGROUP_CHAT_ID;
+            if (ctx.message && ctx.chat?.id.toString() === adminGroupId) {
+                return; // Не обрабатываем
+            }
+            await next();
+        });
+
         this.bot.catch((error) => {
             this.logger.error("[bot.catch] Ошибка в боте", error as Error);
         });

@@ -37,7 +37,25 @@ import {TypingIndicatorManager} from "@/modules/adapters/telegram/TypingIndicato
 import {WhatsAppMessageHandler} from "@/modules/adapters/whatsapp/WhatsAppMessageHandler";
 import {WhatsAppAdapter} from "@/modules/adapters/whatsapp/WhatsAppAdapter";
 import {AIProviderFactory} from "@/modules/ai/AIProviderFactory";
-import {connect_operator, save_name, save_phone} from "@/modules/integrations/yadmin/BookingFlowFunctions";
+import {
+    connect_operator,
+    get_branches,
+    get_categories,
+    get_near_staff_slots,
+    get_services,
+    get_staff,
+    initializeCascadingServices,
+    save_name,
+    save_phone,
+    select_branch,
+    select_category,
+    select_service,
+    select_staff
+} from "@/modules/integrations/yadmin/BookingFlowFunctions";
+import {YadminApiClientFactory} from "@/modules/integrations/yadmin/YadminApiClientFactory";
+import {BookingContextService} from "@/modules/db/services/booking/BookingContextService";
+import {SelectionParserService} from "@/modules/integrations/SelectionParserService";
+import {AIDateParserService} from "@/modules/integrations/y2clients/AIDateParserService";
 
 // import {
 //     book_appointment,
@@ -128,35 +146,19 @@ async function main() {
     const model = aiModel.getModel();
 
     const toolsManager = new ToolsManager(aiConfig);
-    // toolsManager.registerFunctionHandlers({
-    //     get_available_slots,
-    //     create_booking,
-    //     get_client_bookings,
-    //     cancel_booking,
-    //     get_services,
-    //     get_masters,
-    //     connect_operator,
-    //     get_booking_details,
-    //     update_booking,
-    //     get_branch_stats
-    // });
-
-    //  select_branch,
-    //         select_category,
-    //         select_service,
-    //         select_staff,
-    //         get_available_times,
-    //         book_appointment,
-    //         cancel_booking,
-    //         get_client_bookings,
-    //         update_booking,
-    //         get_available_times_for_reschedule,
-
-
     toolsManager.registerFunctionHandlers({
         save_name,
         save_phone,
-        connect_operator
+        connect_operator,
+        get_branches,
+        select_branch,
+        get_categories,
+        select_category,
+        get_services,
+        select_service,
+        get_staff,
+        select_staff,
+        get_near_staff_slots
     });
 
     const conversationService = new ConversationService();
@@ -177,6 +179,9 @@ async function main() {
         shortTermMemory,
         model
     );
+
+    const yAdminApi = YadminApiClientFactory.create(envConfigManager.getYAdminApiConfig())
+    // const branchs = await yAdminApi.getCompanies()
 
     const promptGenerator = new PromptGenerator(aiConfig)
     const controller = new GraphController({
@@ -224,6 +229,18 @@ async function main() {
 
 
 
+
+
+    const bookingService = new BookingContextService()
+
+    const aiModelParserSelecting: IAIModel = aiProviderFactory.createModel(provider, envConfigManager.getAiToken(), aiConfig);
+    const selectionParserService = new SelectionParserService(aiModelParserSelecting.getModel())
+
+    const aiModelParserSelectingDate: IAIModel = aiProviderFactory.createModel(provider, envConfigManager.getAiToken(), aiConfig);
+    const aIDateParserService = new AIDateParserService(aiModelParserSelectingDate.getModel())
+
+
+    initializeCascadingServices(bookingService, yAdminApi, selectionParserService, aIDateParserService)
     // const yClientsApi = new YClientsAPI(envConfigManager.getYClientsConfig())
     // const yClientsDataFetcher = new YClientsDataFetcher(yClientsApi)
 

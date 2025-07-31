@@ -15,8 +15,8 @@ export class BookingContext {
     @Column({name: 'category_id', nullable: true})
     categoryId?: number;
 
-    @Column({name: 'service_id', nullable: true})
-    serviceId?: number;
+    @Column({name: 'service_id', type: 'int', array: true, nullable: true})
+    serviceId?: number[];
 
     @Column({name: 'staff_id', nullable: true})
     staffId?: number;
@@ -27,7 +27,7 @@ export class BookingContext {
     @Column({name: 'selected_time', type: 'time', nullable: true})
     selectedTime?: string;
 
-    @Column({type: 'enum', enum: ['selecting_branch', 'selecting_category', 'selecting_service', 'selecting_staff', 'ready_for_date', 'selecting_time', 'ready_for_booking'], default: 'selecting_branch'})
+    @Column({type: 'enum', enum: ['selecting_branch', 'selecting_category', 'selecting_service', 'selecting_staff', 'selecting_date', 'selecting_time', 'ready_for_booking'], default: 'selecting_branch'})
     stage!: string;
 
     @Column({type: 'jsonb', default: {}})

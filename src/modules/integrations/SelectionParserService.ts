@@ -7,6 +7,8 @@ export interface SelectionOption {
     id: number;
     title: string;
     description?: string;
+    price?: string
+    [type: string]: any;
 }
 
 export interface ParsedSelection {
@@ -136,6 +138,7 @@ export class SelectionParserService {
 5. Учитывай указания ("этот", "эту", "тот", "выбираю")
 6. Для подтверждений ("да", "подходит", "беру") - берите вариант из предыдущего сообщения
 7. Для времени понимай форматы: "14:30", "в 2 дня", "половина третьего"
+8. Елси есть имя клиента, то на его основе можешь определить мужчина это или женщина
 
 ФОРМАТ ОТВЕТА (СТРОГО JSON):
 {
@@ -158,7 +161,7 @@ export class SelectionParserService {
 
     private formatOptionsForAI(options: SelectionOption[]): string {
         return options.map((option, index) =>
-            `${index + 1}. ID: ${option.id} | "${option.title}"${option.description ? ` | ${option.description}` : ''}`
+            `ID: ${option.id} | "${option.title}"${option.description ? ` | ${option.description}` : ''}`
         ).join('\n');
     }
 
@@ -212,7 +215,9 @@ ${optionsList}
 
             // Проверяем, что selected_id существует в вариантах
             if (parsed.selected_id !== null) {
-                const foundOption = options.find(option => option.id === parsed.selected_id);
+                const foundOption = options.find(option => {
+                    return option.id.toString() === parsed.selected_id.toString()
+                });
                 if (!foundOption) {
                     this.logger.warn(`AI вернул несуществующий ID: ${parsed.selected_id}`);
                     return {

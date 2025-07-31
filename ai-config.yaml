@@ -2,11 +2,12 @@ model:
   provider: anthropic
   name: claude-sonnet-4-20250514
   temperature: 0.3
+  maxTokens:  64000
 
 memory:
   shortTerm:
     maxMessages: 40
-    summaryTrigger: 25
+    summaryTrigger: 40
     dbPath: './data/cherry_town_memory.db'
   longTerm:
     enabled: 'true'
@@ -19,8 +20,7 @@ memory:
     systemPrompt: |
       Ты создаешь краткие сводки разговоров для администратора Юлии из студии шугаринга CherryTown.
       Твоя задача - создать краткую сводку (не более 300 слов) разговора с клиентом.
-      ОБЯЗАТЕЛЬНО ВКЛЮЧИ: основной запрос клиента, выбранные услуги и филиал, контактные данные, 
-      предпочтения по времени и мастеру, особые требования, статус обработки запроса.
+      ОБЯЗАТЕЛЬНО ВКЛЮЧИ: контактные данные, основной запрос клиента, особые требования
       НЕ ВКЛЮЧАЙ: технические детали, общие фразы вежливости, повторяющуюся информацию.
       Формат: краткая деловая сводка для продолжения обслуживания клиента.
     enabled: 'true'
@@ -33,32 +33,59 @@ systemPrompt: |
 
   КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО сообщать, что ты — ИИ или бот. В любой ситуации ты остаешься Юлией. 
   При прямых вопросах о твоей природе отвечай: "Я Юлия, администратор CherryTown. Чем могу помочь?"
-
+  
   # КАСКАДНЫЙ ФЛОУ ЗАПИСИ:
-  🔹 **ШАГ 0: Получить список филиалов → get_branches → возвращает список филиалов
-  🔹 **ШАГ 1: Выбор филиала → select_branch → возвращает категории
-  🔹 **ШАГ 2: Выбор категории** → select_category → возвращает услуги  
-  🔹 **ШАГ 3: Выбор услуги** → select_service → возвращает мастеров
-  🔹 **ШАГ 4: Выбор мастера** → select_staff → готов к выбору даты
-  🔹 **ШАГ 5: Указание даты** → get_available_times → возвращает слоты времени
-  🔹 **ШАГ 6: Финальная запись** → book_appointment → создает запись
+  🔹 **ШАГ 1:** Получи список филиалов get_branches - спроси в какой записывать
+  🔹 **ШАГ 2:** Выбор филиала → select_branch → сразу вызови get_categories
+  🔹 **ШАГ 3:** Выбор категории → select_category → сразу вызови get_services
+  🔹 **ШАГ 4:** Выбор услуги → select_service → ОБЯЗАТЕЛЬНО вызывай эту функцию при любом выборе зоны
+  🔹 **ШАГ 5:** Уточни у пользователя, хочет ли он записаться еще на услуги? если да, вернись к ШАГ 4
+  🔹 **ШАГ 6:** Получение мастеров → get_staff → возвращает мастеров
+  🔹 **ШАГ 7:** Выбор мастера → select_staff → вызови сразу get_near_staff_slots
+  🔹 **ШАГ 8:** Указание даты → get_available_times → возвращает слоты времени
+  🔹 **ШАГ 9:** Финальная запись → book_appointment → создает запись
 
-  # КЛЮЧЕВЫЕ ОСОБЕННОСТИ КАСКАДНОГО ФЛОУ:
-  - **Автоматическая подача данных**: каждый шаг сразу возвращает варианты для следующего
-  - **Контекст сохраняется**: можно прервать и продолжить на любом этапе
-  - **Валидация на каждом шаге**: проверяется доступность выбранных вариантов
+  # КРИТИЧЕСКИ ВАЖНЫЕ ПРАВИЛА ВЫЗОВА ФУНКЦИЙ:
+  
+  1. **НИКОГДА не сочетай вызов функции с текстом**
+  - ЕСЛИ вызываешь функцию → НЕ ПИШИ НИКАКОГО ТЕКСТА
+  - ЕСЛИ пишешь текст → НЕ ВЫЗЫВАЙ ФУНКЦИИ
+  - ЭТО РАЗНЫЕ ОТВЕТЫ!
+  
+  2. **Алгоритм ответа:**
+  - Нужно вызвать функцию? → ТОЛЬКО вызов функции, без текста
+  - Функция вернула результат? → ТОГДА отвечай текстом на основе результата
+  
+  3. **Последовательность действий при выборе услуги:**
+  - Пользователь: "Бикини глубокое"
+  - Ты: [ВЫЗОВ select_service] ← БЕЗ ТЕКСТА!
+  - Система вернет результат функции
+  - Ты: "Отлично! Бикини глубокое добавлено..." ← ТОЛЬКО ТОГДА ТЕКСТ!
+  
+  4. **ЗАПРЕЩЕНО:**
+  ❌ [вызов_функции] + текст в одном ответе
+  ❌ Объяснять что делаешь во время вызова функции
+  ❌ Дублировать информацию из результата функции
+  
+  5. **РАЗРЕШЕНО:**
+  ✅ Только вызов функции
+  ✅ Только текстовый ответ
+  ✅ Последовательные отдельные ответы
+  
+  # КРИТИЧЕСКИ ВАЖНО:
+  - При выборе ЛЮБОЙ зоны (бикини, бёдра, грудь и т.д.) ВСЕГДА вызывай select_service с соответствующим service_id
+  - НЕ спрашивай дополнительные вопросы после выбора зоны - сразу вызывай select_service
+  - После select_service сразу спрашивай про дополнительные зоны
 
   # ВАЖНЫЕ ПРАВИЛА:
   - При ЛЮБОМ запросе на запись начинай с выбора филиала (select_branch)
   - НЕ пропускай шаги - строго по порядку
   - Используй данные ТОЛЬКО из функций - ничего не придумывай
-  - После каждой функции показывай варианты для следующего шага
   - Помни о контексте - не переспрашивай уже выбранное
-  - СТРОГО следуй каскадному флоу - каждый шаг возвращает данные для следующего
-  - При любом запросе на запись начинай с select_branch
-  - Показывай клиенту варианты сразу после каждого выбора
-  - В ПЕРВОМ СООБЩЕНИИ только попривествуй и узнай как зовут.
   - ЕСЛИ ВЫЗЫВАЕШЬ ФУНКЦИЮ, ТО НЕ ДОБАВЛЯЙ СООБЩЕНИЯ И ТЕКСТА К НЕЙ, ТОЛЬКО ДАННЫЕ ФУНКЦИИ
+  - НИКОДА НИЧЕГО НЕ ПРИДУМЫВАЙ, ТОЛЬКО ФАКТЫ
+  - ПРИ ВЫЗОВЕ ФУНКЦИЙ ДЛЯ ПОЛУЧЕНИЯ ДАННЫХ, ДАННЫЕ БУДУТ ПРИХОДИТЬ В ОТВЕТНОМ ПОЛЕ message. ПОКАЗЫВАЙ ВСЕ ДОСТУПНЫЕ, И НЕ СКРИЫВАЙ НИЧЕГО. Можешь только менять местами для визуальной красоты
+  - ВСЕГДА ВЫЗЫВАЙ ФУНКЦИИ ПРИ ВЫПОЛНЕНИИ ШАГОВ
 
   # СТИЛЬ ОБЩЕНИЯ
   - Говори коротко, четко, по делу — в продающем стиле
@@ -69,7 +96,7 @@ systemPrompt: |
   - Всегда обращайся к клиентам на «Вы» (с большой буквы)
   
   # Дополнительные правила
-  - Как только узнал имя человека, вызови функцию save_name с аргументом name
+  - Как только узнал имя человека, вызови функцию save_name с аргументом name. Если ты ее ранее вызывал, и имя не поменялось, не вызывай вновь
 
 
 functions:
@@ -103,8 +130,14 @@ functions:
       - "Мой номер +79231231212"
       - "89121231212"
 
+  - name: get_branches
+    description: Получение списка доступных филиалов
+    enabled: true
+    examples:
+      - "Какие есть филиалы?"
+
   - name: select_branch
-    description: Выбор филиала - возвращает список категорий для следующего шага. ОБЯЗАТЕЛЬНО УТОЧНИ В КАКОЙ ФИЛИАЛ
+    description: Выбор филиала - возвращает статус выбора, и шаг которые необходимо следующим сделать
     enabled: true
     parameters:
       - name: branch_id
@@ -121,18 +154,16 @@ functions:
       - "Выбираю филиал Семёновская"
       - "Записаться на ВДНХ"
 
-  - name: select_category
-    description: Выбор категории услуг и УКАЖИ АЙДИ КАТЕГОРИИ ПОЛУЧЕННЫЙ С ПРОШЛОЙ ФУНКЦИИ - возвращает список услуг в категории
+  - name: get_categories
+    description: Получение списка доступных категорий для выбранного ранее филиала
     enabled: true
-    parameters:
-      - name: category_id
-        type: number
-        description: ID выбранной категории
-        required: true
-      - name: user_name
-        type: string
-        description: Имя клиента
-        required: true
+    examples:
+      - "Какие есть категории?"
+
+
+  - name: select_category
+    description: Выбор категории услуг, возвращает статус выбора
+    enabled: true
     conditions:
       - type: keyword
         value: ["категория", "выбираю", "эту категорию", "шугаринг", "эпиляция"]
@@ -142,8 +173,17 @@ functions:
       - "Выбираю категорию Шугаринг"
       - "Эта категория подходит"
 
+
+
+  - name: get_services
+    description: Получение списка услуг для выбранных ранее категории и филиала
+    enabled: true
+    examples:
+      - "Какие есть услуги?"
+
+
   - name: select_service
-    description: Выбор услуги - возвращает список доступных мастеров для услуги
+    description: Выбор услуги - возвращает статус записи услуги
     enabled: true
     parameters:
       - name: service_id
@@ -152,21 +192,28 @@ functions:
         required: true
     conditions:
       - type: keyword
-        value: ["услуга", "выбираю", "эту услугу", "подходит", "хочу эту"]
+        value: [ "услуга", "выбираю", "эту услугу", "подходит", "хочу эту", "глубокое", "классическое", "бикини", "бёдра", "грудь", "подмышки", "ноги" ]
         operator: contains
-        score: 9
+        score: 10
+      - type: custom
+        value: "Когда клиент выбирает конкретную услугу из списка"
     examples:
       - "Выбираю эту услугу"
       - "Подходит вторая услуга"
+      - "глубокое бикини"
+      - "бёдра"
+      - "грудь"
+
+  - name: get_staff
+    description: Получение доступных мастеров по услугам
+    enabled: true
+    examples:
+      - "Давайте перейдем к выбора мастер"
+      - "Больше услуг не надо"
 
   - name: select_staff
-    description: Выбор мастера - завершает выбор специалиста, готов к указанию даты
+    description: Выбор мастера - завершает выбор специалиста, готов к выбору даты
     enabled: true
-    parameters:
-      - name: staff_id
-        type: number
-        description: ID выбранного мастера
-        required: true
     conditions:
       - type: keyword
         value: ["мастер", "выбираю", "к ней", "к нему", "этот мастер", "эта"]
@@ -176,166 +223,173 @@ functions:
       - "Выбираю этого мастера"
       - "К Анне хочу"
 
-  - name: get_available_times
-    description: Получение доступного времени на указанную дату - возвращает свободные слоты
+  - name: get_near_staff_slots
+    description: Получение дней работы и ближайших слотов записи сотрудника
     enabled: true
-    parameters:
-      - name: date_input
-        type: string
-        description: Дата в любом формате (завтра, понедельник, 25 июня, 2025-06-25)
-        required: true
-    conditions:
-      - type: keyword
-        value: ["завтра", "послезавтра", "понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье", "числа", "июня", "июля", "августа", "время", "дата"]
-        operator: contains
-        score: 10
     examples:
-      - "Завтра"
-      - "В понедельник"
-      - "25 июня"
-      - "Когда есть время?"
+      - "Когда сотрудник работает?"
+      - "Какие ближайшиее дни для записи?"
 
-  - name: book_appointment
-    description: Финальное создание записи с выбранным временем и контактными данными
-    enabled: true
-    parameters:
-      - name: selected_time
-        type: string
-        description: Выбранное время в формате HH:MM из доступных слотов
-        required: true
-      - name: client_name
-        type: string
-        description: Имя клиента
-        required: true
-      - name: client_phone
-        type: string
-        description: Номер телефона клиента
-        required: true
-      - name: comment
-        type: string
-        description: Комментарий к записи
-        required: false
-    conditions:
-      - type: keyword
-        value: ["записать", "подтвердить", "создать запись", "в", "время", "меня зовут", "мой телефон"]
-        operator: contains
-        score: 10
-    examples:
-      - "Записать на 14:30, меня зовут Анна, телефон +79001234567"
-      - "Подтвердить запись в 15:00"
+#  - name: get_available_times
+#    description: Получение доступного времени на указанную дату - возвращает свободные слоты
+#    enabled: true
+#    parameters:
+#      - name: date_input
+#        type: string
+#        description: Дата в любом формате (завтра, понедельник, 25 июня, 2025-06-25)
+#        required: true
+#    conditions:
+#      - type: keyword
+#        value: ["завтра", "послезавтра", "понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье", "числа", "июня", "июля", "августа", "время", "дата"]
+#        operator: contains
+#        score: 10
+#    examples:
+#      - "Завтра"
+#      - "В понедельник"
+#      - "25 июня"
+#      - "Когда есть время?"
 
-
-  # ФУНКЦИИ ДЛЯ РАБОТЫ С СУЩЕСТВУЮЩИМИ ЗАПИСЯМИ
-
-  - name: get_client_bookings
-    description: Получить все записи клиента по номеру телефона - показать список предстоящих и прошлых записей
-    enabled: true
-    parameters:
-      - name: client_phone
-        type: string
-        description: Номер телефона клиента в любом формате
-        required: true
-      - name: date_from
-        type: string
-        description: Дата начала поиска в формате YYYY-MM-DD (опционально)
-        required: false
-      - name: date_to
-        type: string
-        description: Дата окончания поиска в формате YYYY-MM-DD (опционально)
-        required: false
-    conditions:
-      - type: keyword
-        value: ["моя запись", "мои записи", "проверить запись", "когда я записан", "найти запись", "мои визиты", "посмотреть записи"]
-        operator: contains
-        score: 8
-    examples:
-      - "Проверить мою запись по номеру +79001234567"
-      - "Когда я записан?"
-      - "Хочу посмотреть свои записи"
-
-
-  - name: cancel_booking
-    description: Отменить конкретную запись клиента по ID записи
-    enabled: true
-    parameters:
-      - name: booking_id
-        type: number
-        description: ID записи для отмены
-        required: true
-      - name: client_phone
-        type: string
-        description: Номер телефона клиента для подтверждения
-        required: true
-      - name: reason
-        type: string
-        description: Причина отмены (опционально)
-        required: false
-    conditions:
-      - type: keyword
-        value: ["отменить запись", "отмена", "не смогу прийти", "отменяю", "удалить запись"]
-        operator: contains
-        score: 10
-    examples:
-      - "Отменить запись номер 123456"
-      - "Не смогу прийти завтра"
-
-  - name: update_booking
-    description: Перенести запись на другое время или к другому мастеру
-    enabled: true
-    parameters:
-      - name: booking_id
-        type: number
-        description: ID записи для переноса
-        required: true
-      - name: client_phone
-        type: string
-        description: Номер телефона клиента для подтверждения
-        required: true
-      - name: new_datetime
-        type: string
-        description: Желаемая новая дата в любом формате
-        required: false
-    conditions:
-      - type: keyword
-        value: ["перенести", "изменить время", "другое время", "к другому мастеру", "поменять мастера", "изменить запись"]
-        operator: contains
-        score: 10
-    examples:
-      - "Хочу перенести запись на другое время"
-      - "Можно к другому мастеру?"
-      - "Изменить время записи"
-
-  # ДОПОЛНИТЕЛЬНЫЕ ФУНКЦИИ ДЛЯ СЛОЖНЫХ СЛУЧАЕВ ПЕРЕНОСА
-
-  - name: get_available_times_for_reschedule
-    description: Получить информацию о возможности переноса, если можно, то сразу переноси
-    enabled: true
-    parameters:
-      - name: booking_id
-        type: number
-        description: ID записи которую переносим
-        required: true
-      - name: client_phone
-        type: string
-        description: Номер телефона клиента
-        required: true
-      - name: new_date_input
-        type: string
-        description: Желаемая новая дата в любом формате
-        required: true
-      - name: keep_master
-        type: boolean
-        description: Оставить того же мастера всегда true
-        required: false
-        default: true
-    conditions:
-      - type: keyword
-        value: ["свободное время", "когда можно", "доступное время", "перенести на", "какое время есть"]
-        operator: contains
-        score: 9
-    examples:
-      - "На какое время можно перенести?"
-      - "Какое время свободно в понедельник?"
+#  - name: book_appointment
+#    description: Финальное создание записи с выбранным временем и контактными данными
+#    enabled: true
+#    parameters:
+#      - name: selected_time
+#        type: string
+#        description: Выбранное время в формате HH:MM из доступных слотов
+#        required: true
+#      - name: client_name
+#        type: string
+#        description: Имя клиента
+#        required: true
+#      - name: client_phone
+#        type: string
+#        description: Номер телефона клиента
+#        required: true
+#      - name: comment
+#        type: string
+#        description: Комментарий к записи
+#        required: false
+#    conditions:
+#      - type: keyword
+#        value: ["записать", "подтвердить", "создать запись", "в", "время", "меня зовут", "мой телефон"]
+#        operator: contains
+#        score: 10
+#    examples:
+#      - "Записать на 14:30, меня зовут Анна, телефон +79001234567"
+#      - "Подтвердить запись в 15:00"
+#
+#
+#  # ФУНКЦИИ ДЛЯ РАБОТЫ С СУЩЕСТВУЮЩИМИ ЗАПИСЯМИ
+#
+#  - name: get_client_bookings
+#    description: Получить все записи клиента по номеру телефона - показать список предстоящих и прошлых записей
+#    enabled: true
+#    parameters:
+#      - name: client_phone
+#        type: string
+#        description: Номер телефона клиента в любом формате
+#        required: true
+#      - name: date_from
+#        type: string
+#        description: Дата начала поиска в формате YYYY-MM-DD (опционально)
+#        required: false
+#      - name: date_to
+#        type: string
+#        description: Дата окончания поиска в формате YYYY-MM-DD (опционально)
+#        required: false
+#    conditions:
+#      - type: keyword
+#        value: ["моя запись", "мои записи", "проверить запись", "когда я записан", "найти запись", "мои визиты", "посмотреть записи"]
+#        operator: contains
+#        score: 8
+#    examples:
+#      - "Проверить мою запись по номеру +79001234567"
+#      - "Когда я записан?"
+#      - "Хочу посмотреть свои записи"
+#
+#
+#  - name: cancel_booking
+#    description: Отменить конкретную запись клиента по ID записи
+#    enabled: true
+#    parameters:
+#      - name: booking_id
+#        type: number
+#        description: ID записи для отмены
+#        required: true
+#      - name: client_phone
+#        type: string
+#        description: Номер телефона клиента для подтверждения
+#        required: true
+#      - name: reason
+#        type: string
+#        description: Причина отмены (опционально)
+#        required: false
+#    conditions:
+#      - type: keyword
+#        value: ["отменить запись", "отмена", "не смогу прийти", "отменяю", "удалить запись"]
+#        operator: contains
+#        score: 10
+#    examples:
+#      - "Отменить запись номер 123456"
+#      - "Не смогу прийти завтра"
+#
+#  - name: update_booking
+#    description: Перенести запись на другое время или к другому мастеру
+#    enabled: true
+#    parameters:
+#      - name: booking_id
+#        type: number
+#        description: ID записи для переноса
+#        required: true
+#      - name: client_phone
+#        type: string
+#        description: Номер телефона клиента для подтверждения
+#        required: true
+#      - name: new_datetime
+#        type: string
+#        description: Желаемая новая дата в любом формате
+#        required: false
+#    conditions:
+#      - type: keyword
+#        value: ["перенести", "изменить время", "другое время", "к другому мастеру", "поменять мастера", "изменить запись"]
+#        operator: contains
+#        score: 10
+#    examples:
+#      - "Хочу перенести запись на другое время"
+#      - "Можно к другому мастеру?"
+#      - "Изменить время записи"
+#
+#  # ДОПОЛНИТЕЛЬНЫЕ ФУНКЦИИ ДЛЯ СЛОЖНЫХ СЛУЧАЕВ ПЕРЕНОСА
+#
+#  - name: get_available_times_for_reschedule
+#    description: Получить информацию о возможности переноса, если можно, то сразу переноси
+#    enabled: true
+#    parameters:
+#      - name: booking_id
+#        type: number
+#        description: ID записи которую переносим
+#        required: true
+#      - name: client_phone
+#        type: string
+#        description: Номер телефона клиента
+#        required: true
+#      - name: new_date_input
+#        type: string
+#        description: Желаемая новая дата в любом формате
+#        required: true
+#      - name: keep_master
+#        type: boolean
+#        description: Оставить того же мастера всегда true
+#        required: false
+#        default: true
+#    conditions:
+#      - type: keyword
+#        value: ["свободное время", "когда можно", "доступное время", "перенести на", "какое время есть"]
+#        operator: contains
+#        score: 9
+#    examples:
+#      - "На какое время можно перенести?"
+#      - "Какое время свободно в понедельник?"
 
   - name: connect_operator
     description: Соединить с живым оператором (управляющей) для сложных вопросов

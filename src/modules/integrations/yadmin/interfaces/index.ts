@@ -1,5 +1,6 @@
 export interface ICompany {
-    id: string;
+    id?: string;
+    yclients_id: string;
     title: string;
     city?: string;
     address?: string;
@@ -8,14 +9,15 @@ export interface ICompany {
 }
 
 export interface IServiceCategory {
-    id: string;
+    yclients_id: number;
     title: string;
     booking_title?: string;
     sex: number;
 }
 
 export interface IService {
-    id: string;
+    yclients_id: number;
+    yclients_category_id: number;
     title: string;
     booking_title?: string;
     price_min?: number;
@@ -26,19 +28,37 @@ export interface IService {
     is_online: boolean;
 }
 
+// export interface IServiceStaff {
+//     id: string;
+//     name: string;
+//     specialization?: string;
+//     rating: number;
+//     seance_length?: number;
+//     price_min?: number;
+//     price_max?: number;
+// }
+
+
 export interface IServiceStaff {
-    id: string;
+    yclients_id: number;
     name: string;
-    specialization?: string;
+    specialization: string;
     rating: number;
-    seance_length?: number;
-    price_min?: number;
-    price_max?: number;
+    services: IService[];
 }
 
 export interface IWorkingDays {
     working_days: { [month: string]: number[] };
 }
+
+export interface IStaffSlots {
+  date: string,
+    weekday_name: string,
+    earliest_slot: string,
+    latest_slot: string,
+    time_periods: Array<string>
+}
+
 
 export interface ITimeSlot {
     time: string;
@@ -110,7 +130,7 @@ export interface IUpdateRecordData {
 
 export interface IApiResponse<T> {
     success: boolean;
-    data?: T;
+    data: T | [];
     error?: string;
     message?: string;
 }

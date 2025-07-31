@@ -74,52 +74,55 @@ export default class ToolsManager {
 
             const schemaFields: Record<string, any> = {};
 
-            for (const param of funcConfig.parameters) {
-                let zodType: any;
+            if (funcConfig.parameters && funcConfig.parameters.length > 0){
+                for (const param of funcConfig.parameters) {
+                    let zodType: any;
 
-                switch (param.type) {
-                    case 'string':
-                        zodType = z.string();
-                        if (param.format === 'phone') {
-                            zodType = zodType.regex(/^\+?[0-9]{10,15}$/);
-                        } else if (param.format === 'email') {
-                            zodType = zodType.email();
-                        }
-                        break;
-                    case 'number':
-                        zodType = z.number();
-                        break;
-                    case 'boolean':
-                        zodType = z.boolean();
-                        break;
-                    case 'array':
-                        zodType = z.array(z.any());
-                        break;
-                    case 'object':
-                        zodType = z.object({});
-                        break;
-                    default:
-                        zodType = z.any();
+                    switch (param.type) {
+                        case 'string':
+                            zodType = z.string();
+                            if (param.format === 'phone') {
+                                zodType = zodType.regex(/^\+?[0-9]{10,15}$/);
+                            } else if (param.format === 'email') {
+                                zodType = zodType.email();
+                            }
+                            break;
+                        case 'number':
+                            zodType = z.number();
+                            break;
+                        case 'boolean':
+                            zodType = z.boolean();
+                            break;
+                        case 'array':
+                            zodType = z.array(z.any());
+                            break;
+                        case 'object':
+                            zodType = z.object({});
+                            break;
+                        default:
+                            zodType = z.any();
+                    }
+
+                    if (param.description) {
+                        zodType = zodType.describe(param.description);
+                    }
+
+                    if (param.enum && param.enum.length > 0) {
+                        zodType = z.enum(param.enum as [string, ...string[]]);
+                    }
+
+                    if (param.default !== undefined) {
+                        zodType = zodType.default(param.default);
+                    }
+
+                    if (!param.required) {
+                        zodType = zodType.optional();
+                    }
+
+                    schemaFields[param.name] = zodType;
                 }
-
-                if (param.description) {
-                    zodType = zodType.describe(param.description);
-                }
-
-                if (param.enum && param.enum.length > 0) {
-                    zodType = z.enum(param.enum as [string, ...string[]]);
-                }
-
-                if (param.default !== undefined) {
-                    zodType = zodType.default(param.default);
-                }
-
-                if (!param.required) {
-                    zodType = zodType.optional();
-                }
-
-                schemaFields[param.name] = zodType;
             }
+
 
             const schema = z.object(schemaFields);
 

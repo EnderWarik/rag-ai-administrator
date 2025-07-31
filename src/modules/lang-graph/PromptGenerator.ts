@@ -2,23 +2,29 @@ import {IFunctionConfig} from "@/modules/config/interfaces/functions/IFunctionCo
 import {IAIConfig} from "@/modules/config/interfaces/IAIConfig";
 import {Logger} from "@/modules/logger/Logger";
 import {LoggerFactory} from "@/modules/logger/LoggerFactory";
+import {YadminApiClient} from "@/modules/integrations/yadmin/YadminApiClient";
+import {ICompany} from "@/modules/integrations/yadmin/interfaces";
 
 export default class PromptGenerator {
     private config: IAIConfig;
-    private modelPrompt: string | null = null;
+    // private dataInfo: ICompany[] | undefined
     private logger: Logger
 
-    constructor(config: IAIConfig, modelPrompt?: string) {
+    constructor(config: IAIConfig) {
         this.config = config;
-        if (modelPrompt) this.modelPrompt = modelPrompt;
+        // this.dataInfo = dataInfo;
         this.logger = LoggerFactory.create(this.constructor.name);
     }
 
 
     public generateEnhancedSystemPrompt(): string {
-        if (this.modelPrompt) return this.modelPrompt
 
         let enhancedPrompt = this.config.systemPrompt || '';
+
+        // @ts-ignore
+        // if(this.dataInfo) enhancedPrompt += this.prepareDataInfo(this.dataInfo)
+
+
 
         if (!this.config.functions || this.config.functions.length === 0) {
             return enhancedPrompt;
@@ -44,7 +50,7 @@ export default class PromptGenerator {
         let section = `## ${func.name}\n`;
         section += `**Описание:** ${func.description}\n\n`;
 
-        if (func.parameters.length > 0) {
+        if (func.parameters?.length > 0) {
             section += '**Параметры:**\n';
             for (const param of func.parameters) {
                 const required = param.required ? '(обязательный)' : '(необязательный)';
@@ -76,6 +82,15 @@ export default class PromptGenerator {
         return section;
     }
 
+    private prepareDataInfo(branches: ICompany[]) {
+        let result = "**ДОСТУПНЫЕ ФИЛИАЛЫ**\n"
+        for(const [index, branch] of branches.entries()) {
+            result += `Филиал ID ${branch.yclients_id}\n`
+            result += `- Адресс: ${branch.city} ${branch.address}\n`
+            result += `- Режим работы: ${branch.schedule}\n\n`
+        }
+        return result
+    }
     private generateConditionDescription(condition: any): string {
         switch (condition.type) {
             case 'keyword':
