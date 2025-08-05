@@ -712,6 +712,7 @@ const get_available_times = (context) => __awaiter(void 0, void 0, void 0, funct
             lastUserMessage: userInput.toString(),
             messageHistory: context.messages.slice(-10),
         };
+        node_console_1.default.log("conversationContext", conversationContext);
         const parsedDateResult = yield dateParser.parseDateAndTime(userInput === null || userInput === void 0 ? void 0 : userInput.toString(), conversationContext);
         if (!parsedDateResult.success || !parsedDateResult.date) {
             return {
@@ -790,6 +791,7 @@ const select_time = (context) => __awaiter(void 0, void 0, void 0, function* () 
                 lastUserMessage: userInput.toString(),
                 messageHistory: context.messages.slice(-10),
             };
+            node_console_1.default.log("conversationContext", conversationContext);
             let parseResult = yield dateParser.parseDateAndTime(userInput.toString(), conversationContext, scheduleText);
             if (!parseResult.success || !parseResult.time) {
                 return {
@@ -1122,6 +1124,7 @@ const get_reschedule_slots = (context) => __awaiter(void 0, void 0, void 0, func
             lastUserMessage: userInput.toString(),
             messageHistory: context.messages.slice(-15),
         };
+        node_console_1.default.log("conversationContext", conversationContext);
         const parsedDateResult = yield dateParser.parseDateAndTime(userInput === null || userInput === void 0 ? void 0 : userInput.toString(), conversationContext, "", bookingsForParsing);
         node_console_1.default.log(parsedDateResult);
         if (!parsedDateResult.success || !parsedDateResult.date) {
@@ -1274,6 +1277,7 @@ const reschedule_booking = (context) => __awaiter(void 0, void 0, void 0, functi
             lastUserMessage: userInput.toString(),
             messageHistory: context.messages.slice(-15),
         };
+        node_console_1.default.log("conversationContext", conversationContext);
         const parsedDateResult = yield dateParser.parseDateAndTime(userInput === null || userInput === void 0 ? void 0 : userInput.toString(), conversationContext, "", bookingsForParsing);
         node_console_1.default.log(parsedDateResult);
         if (!parsedDateResult.success || !parsedDateResult.datetime) {
@@ -1406,9 +1410,11 @@ function formatScheduleForAI(data, requestedDate) {
 function getLastBotMessage(context) {
     var _a;
     let lastBotMessage = "";
+    node_console_1.default.log("getLastBotMessage", context.messages.length, context);
     for (let i = context.messages.length - 1; i >= 0; i--) {
         const it = context.messages[i];
-        if (it.getType() === "ai") {
+        node_console_1.default.log(it, it.getType());
+        if (it.getType() === "ai" && it.content) {
             lastBotMessage = ((_a = it.content) === null || _a === void 0 ? void 0 : _a.toString()) || "";
             break;
         }

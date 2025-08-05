@@ -55,8 +55,6 @@ export const connect_operator = async (context: EnhancedState, params: {
             client_phone: params.client_phone
         });
 
-        // В реальной системе здесь должна быть логика создания тикета
-        // и уведомления управляющей
 
         let message = `🔔 Ваш запрос передан управляющей!\n\n`;
         message += `📋 **Причина обращения:** ${params.reason}\n`;
@@ -65,6 +63,7 @@ export const connect_operator = async (context: EnhancedState, params: {
         if (params.client_phone) {
             message += `📞 **Контактный телефон:** ${params.client_phone}\n`;
         }
+
 
         message += `\n⏱️ **Время ожидания:** до 15 минут\n`;
         message += `💬 Управляющая свяжется с Вами в этом чате или по телефону.\n\n`;
@@ -1455,7 +1454,8 @@ export const get_reschedule_slots = async (context: EnhancedState) => {
         const result = await slotAvailabilityService.checkSlotAvailability(
             userInput.toString(),
             slots,
-            parsedDateResult.datetime
+            parsedDateResult.datetime,
+
         );
 
         console.log(result)

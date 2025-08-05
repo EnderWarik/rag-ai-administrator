@@ -15,7 +15,7 @@ import {ErrorHandler} from "@/modules/logger/ErrorHandler";
 import {UserService} from "@/modules/db/services/user/UserService";
 import {LoggerFactory} from "@/modules/logger/LoggerFactory";
 import {DomainEvents} from "@/modules/events/DomainEvents";
-import {connectOperator} from "@/examples/functions/connectOperator";
+import {connect_operator} from "@/examples/functions/connectOperator";
 import {EnvConfigManager} from "@/modules/config/EnvConfigManager";
 import {RabbitMQService} from "@/modules/queue/RabbitMQService";
 import {TelegramMessageHandler} from "@/modules/adapters/telegram/TelegramMessageHandler";
@@ -39,7 +39,7 @@ import {WhatsAppAdapter} from "@/modules/adapters/whatsapp/WhatsAppAdapter";
 import {AIProviderFactory} from "@/modules/ai/AIProviderFactory";
 import {
     book_appointment, cancel_booking,
-    connect_operator, get_available_times,
+    get_available_times,
     get_branches,
     get_categories, get_client_bookings,
     get_near_staff_slots, get_reschedule_slots,

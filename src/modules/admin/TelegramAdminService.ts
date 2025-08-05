@@ -408,6 +408,8 @@ export class TelegramAdminService implements IAdminService {
             const user = await this.userService.findUser({id: userId});
 
             const threadId = this.config.operatorNotificationHelpUserTopicId;
+
+            console.log("ОТправка админу", user)
             if (user) {
                 await this.userService.setOperatorHandle(userId, true)
                 const msgId = user?.adminTelegramWelcomeMessageId!;

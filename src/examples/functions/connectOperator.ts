@@ -3,7 +3,7 @@ import {LoggerFactory} from "@/modules/logger/LoggerFactory";
 import {EnhancedState} from "@/modules/lang-graph/GraphController";
 import {DomainEvents} from "@/modules/events/DomainEvents";
 
-export const connectOperator = traceable(
+export const connect_operator = traceable(
     async (context: EnhancedState, params: { reason: string }) => {
         //todo: добаввить краткую характиристику диалога при коннекте с оператором
         const appLogger = LoggerFactory.create("app")
