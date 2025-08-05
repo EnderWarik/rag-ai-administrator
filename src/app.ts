@@ -42,10 +42,10 @@ import {
     connect_operator, get_available_times,
     get_branches,
     get_categories, get_client_bookings,
-    get_near_staff_slots,
+    get_near_staff_slots, get_reschedule_slots,
     get_services,
     get_staff,
-    initializeCascadingServices,
+    initializeCascadingServices, reschedule_booking,
     save_name,
     save_phone,
     select_branch,
@@ -56,7 +56,9 @@ import {
 import {YadminApiClientFactory} from "@/modules/integrations/yadmin/YadminApiClientFactory";
 import {BookingContextService} from "@/modules/db/services/booking/BookingContextService";
 import {SelectionParserService} from "@/modules/integrations/SelectionParserService";
-import {AIDateParserService} from "@/modules/integrations/y2clients/AIDateParserService";
+import {AIDateParserService} from "@/modules/integrations/yadmin/AIDateParserService";
+import {SlotAvailabilityService} from "@/modules/integrations/yadmin/SlotAvailabilityService";
+
 
 // import {
 //     book_appointment,
@@ -164,7 +166,9 @@ async function main() {
         select_time,
         book_appointment,
         get_client_bookings,
-        cancel_booking
+        cancel_booking,
+        get_reschedule_slots,
+        reschedule_booking
     });
 
     const conversationService = new ConversationService();
@@ -246,7 +250,9 @@ async function main() {
     const aIDateParserService = new AIDateParserService(aiModelParserSelectingDate.getModel())
 
 
-    initializeCascadingServices(bookingService, yAdminApi, selectionParserService, aIDateParserService)
+    const aiModelSlot: IAIModel = aiProviderFactory.createModel(provider, envConfigManager.getAiToken(), aiConfig);
+    const slotChecker = new SlotAvailabilityService(aiModelSlot.getModel());
+    initializeCascadingServices(bookingService, yAdminApi, selectionParserService, aIDateParserService, slotChecker)
     // const yClientsApi = new YClientsAPI(envConfigManager.getYClientsConfig())
     // const yClientsDataFetcher = new YClientsDataFetcher(yClientsApi)
 
@@ -272,6 +278,10 @@ main().catch((error) => {
     appLogger.error("Глобальная ошибка, завершение программа", error);
     process.exit(1);
 });
+
+//todo: добавить возможность добавлять коммент к записи
+
+
 
 // async function fetchData() {
 //     const envConfigManager = new EnvConfigManager()

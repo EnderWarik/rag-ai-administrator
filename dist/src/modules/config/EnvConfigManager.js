@@ -61,18 +61,6 @@ class EnvConfigManager {
             isWhatsAppEnabled: process.env.ENABLE_WHATSAPP === "true",
         };
     }
-    getYClientsConfig() {
-        this.validateEnvKeys([
-            "YCLIENTS_API_URL",
-            "YCLIENTS_BEARER_TOKEN",
-            "YCLIENTS_USER_TOKEN"
-        ]);
-        return {
-            apiUrl: process.env.YCLIENTS_API_URL,
-            bearerToken: process.env.YCLIENTS_BEARER_TOKEN,
-            userToken: process.env.YCLIENTS_USER_TOKEN,
-        };
-    }
     getAiToken() {
         this.validateEnvKeys(["AI_API_KEY"]);
         return process.env.AI_API_KEY;

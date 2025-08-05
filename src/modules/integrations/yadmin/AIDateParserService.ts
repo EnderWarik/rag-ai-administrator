@@ -43,6 +43,7 @@ export class AIDateParserService {
                     info += `\n\nПОСЛЕДНЕЕ СООБЩЕНИЕ БОТА: "${conversationContext.lastBotMessage}"`;
                 }
 
+                console.log(!!conversationContext.lastBotMessage, conversationContext.messageHistory!.length)
                 if (conversationContext.messageHistory && conversationContext.messageHistory.length > 0) {
                     const recentHistory = conversationContext.messageHistory
                         .map(msg => `${msg.getType() === 'human' ? 'Пользователь' : 'Бот'}: "${msg.content}"`)
@@ -50,11 +51,11 @@ export class AIDateParserService {
                     info += `\n\nИСТОРИЯ СООБЩЕНИЙ:\n${recentHistory}`;
                 }
             }
-
             if(availblecontext){
                 info += `ДОСТУПНЫЕ СЛОТЫ ДЛЯ ЗАПИСИ ${availblecontext}`
             }
 
+            console.log("result info", info)
             const aiResult = await this.parseWithAIDateTime(userInput, info, currentBookingDateTime);
 
             return aiResult;
@@ -73,15 +74,7 @@ export class AIDateParserService {
         const today = new Date();
         today.setUTCHours(3, 0, 0, 0);
 
-        const currentInfo = currentBookingDateTime ?
-            `\nТЕКУЩАЯ ЗАПИСЬ: ${new Date(currentBookingDateTime).toLocaleDateString('ru-RU', {
-                weekday: 'long',
-                year: 'numeric',
-                month: 'long',
-                day: 'numeric',
-                hour: '2-digit',
-                minute: '2-digit'
-            })}` : '';
+        const currentInfo = "ИНФОРМАЦИЯ О ТЕКУЩЕЙ ЗАПИСИ" + currentBookingDateTime;
 
         let systemPrompt = `Ты - специализированный парсер дат и времени для системы записи.
 
@@ -111,7 +104,7 @@ ${currentInfo}
 }
 
 ПРИМЕРЫ:
-Пользователь: "завтра в 15:30"
+Пользователь: "на 15 30"
 Ответ: {"success": true, "date": "2025-06-26", "time": "15:30:00", "confidence": 0.95, "explanation": "Завтра в 15:30"}
 
 Пользователь: "в 14:00"
@@ -124,7 +117,7 @@ ${currentInfo}
 
 Определи какую дату и время имел в виду пользователь.`;
 
-        systemPrompt +- addInfo
+        systemPrompt += addInfo
         const response = await this.aiModel.invoke([
             new SystemMessage(systemPrompt),
             new HumanMessage(userPrompt)

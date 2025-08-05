@@ -144,18 +144,12 @@ class YadminApiClient {
             });
         });
     }
-    // 6. Получение свободных слотов
-    getAvailableSlots(companyId, staffId, date, serviceId) {
+    bookRecord(companyId, bookingData) {
         return __awaiter(this, void 0, void 0, function* () {
-            const params = new URLSearchParams({
-                date: date
-            });
-            if (serviceId) {
-                params.append('service_id', serviceId);
-            }
             return this.makeRequest({
-                method: 'GET',
-                url: `/api/v1/companies/${companyId}/staff/${staffId}/slots?${params.toString()}`
+                method: 'POST',
+                url: `/api/v1/companies/${companyId}/book-record`,
+                data: bookingData
             });
         });
     }
@@ -168,7 +162,6 @@ class YadminApiClient {
             });
         });
     }
-    // 8. Получение записей клиента по телефону
     getClientRecords(phone_1) {
         return __awaiter(this, arguments, void 0, function* (phone, page = 1, limit = 20) {
             return this.makeRequest({
@@ -178,42 +171,34 @@ class YadminApiClient {
         });
     }
     // 9. Удаление записи
-    deleteRecord(recordId) {
+    deleteRecord(companyId, recordId) {
         return __awaiter(this, void 0, void 0, function* () {
             return this.makeRequest({
                 method: 'DELETE',
-                url: `/api/v1/records/${recordId}`
+                url: `/api/v1/companies/${companyId}/records/${recordId}/delete`
             });
         });
     }
     // 10. Обновление записи
-    updateRecord(recordId, updateData) {
+    checkRescheduleAvailability(companyId, recordId, new_datetime) {
         return __awaiter(this, void 0, void 0, function* () {
             return this.makeRequest({
-                method: 'PUT',
-                url: `/api/v1/records/${recordId}`,
-                data: updateData
+                method: 'POST',
+                url: `/api/v1/companies/${companyId}/records/${recordId}/check-reschedule`,
+                data: {
+                    new_datetime
+                }
             });
         });
     }
-    // Дополнительные утилитарные методы
-    // Поиск услуг по названию
-    searchServices(companyId, query) {
+    // Перенос записи
+    rescheduleRecord(companyId, recordId, rescheduleData) {
         return __awaiter(this, void 0, void 0, function* () {
-            const categoriesResponse = yield this.getServiceCategories(companyId);
-            if (!categoriesResponse.success || !categoriesResponse.data) {
-                return [];
-            }
-            const allServices = [];
-            for (const category of categoriesResponse.data) {
-                const servicesResponse = yield this.getServices(companyId, category.yclients_id);
-                if (servicesResponse.success && servicesResponse.data) {
-                    const filteredServices = servicesResponse.data.filter(service => service.title.toLowerCase().includes(query.toLowerCase()) ||
-                        (service.booking_title && service.booking_title.toLowerCase().includes(query.toLowerCase())));
-                    allServices.push(...filteredServices);
-                }
-            }
-            return allServices;
+            return this.makeRequest({
+                method: 'PUT',
+                url: `/api/v1/companies/${companyId}/records/${recordId}/reschedule`,
+                data: rescheduleData
+            });
         });
     }
 }

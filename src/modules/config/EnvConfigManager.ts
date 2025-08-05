@@ -16,7 +16,6 @@ import {IMessageBufferConfig} from "@/modules/message/interfaces/IMessageBufferC
 import {IWhatsAppAdapterConfig} from "@/modules/adapters/whatsapp/interfaces/IWhatsAppAdapterConfig";
 import {ILoadBalancerConfig} from "@/modules/queue/interfaces/ILoadBalancerConfig";
 import {IQdrantConfig} from "@/modules/memory/interfaces/IQdrantConfig";
-import {IYClientsConfig} from "@/modules/integrations/y2clients/interfaces/IYClientsConfig";
 import {IEnabledFunctionConfig} from "@/modules/config/interfaces/IEnabledFunctionConfig";
 import {IYclientsApiClientConfig} from "@/modules/integrations/yadmin/interfaces";
 
@@ -49,19 +48,6 @@ export class EnvConfigManager {
             ])
         return {
             isWhatsAppEnabled: process.env.ENABLE_WHATSAPP === "true",
-        }
-    }
-    getYClientsConfig(): IYClientsConfig {
-        this.validateEnvKeys(
-            [
-                "YCLIENTS_API_URL",
-                "YCLIENTS_BEARER_TOKEN",
-                "YCLIENTS_USER_TOKEN"
-            ])
-        return {
-            apiUrl: process.env.YCLIENTS_API_URL!,
-            bearerToken: process.env.YCLIENTS_BEARER_TOKEN!,
-            userToken: process.env.YCLIENTS_USER_TOKEN!,
         }
     }
 

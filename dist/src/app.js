@@ -85,7 +85,8 @@ const BookingFlowFunctions_1 = require("./modules/integrations/yadmin/BookingFlo
 const YadminApiClientFactory_1 = require("./modules/integrations/yadmin/YadminApiClientFactory");
 const BookingContextService_1 = require("./modules/db/services/booking/BookingContextService");
 const SelectionParserService_1 = require("./modules/integrations/SelectionParserService");
-const AIDateParserService_1 = require("./modules/integrations/y2clients/AIDateParserService");
+const AIDateParserService_1 = require("./modules/integrations/yadmin/AIDateParserService");
+const SlotAvailabilityService_1 = require("./modules/integrations/yadmin/SlotAvailabilityService");
 // import {
 //     book_appointment,
 //     cancel_booking, connect_operator,
@@ -157,7 +158,13 @@ function main() {
             get_staff: BookingFlowFunctions_1.get_staff,
             select_staff: BookingFlowFunctions_1.select_staff,
             get_near_staff_slots: BookingFlowFunctions_1.get_near_staff_slots,
-            get_available_times: BookingFlowFunctions_1.get_available_times
+            get_available_times: BookingFlowFunctions_1.get_available_times,
+            select_time: BookingFlowFunctions_1.select_time,
+            book_appointment: BookingFlowFunctions_1.book_appointment,
+            get_client_bookings: BookingFlowFunctions_1.get_client_bookings,
+            cancel_booking: BookingFlowFunctions_1.cancel_booking,
+            get_reschedule_slots: BookingFlowFunctions_1.get_reschedule_slots,
+            reschedule_booking: BookingFlowFunctions_1.reschedule_booking
         });
         const conversationService = new ConversationService_1.ConversationService();
         const summaryService = new SummaryService_1.SummaryService();
@@ -200,7 +207,9 @@ function main() {
         const selectionParserService = new SelectionParserService_1.SelectionParserService(aiModelParserSelecting.getModel());
         const aiModelParserSelectingDate = aiProviderFactory.createModel(provider, envConfigManager.getAiToken(), aiConfig);
         const aIDateParserService = new AIDateParserService_1.AIDateParserService(aiModelParserSelectingDate.getModel());
-        (0, BookingFlowFunctions_1.initializeCascadingServices)(bookingService, yAdminApi, selectionParserService, aIDateParserService);
+        const aiModelSlot = aiProviderFactory.createModel(provider, envConfigManager.getAiToken(), aiConfig);
+        const slotChecker = new SlotAvailabilityService_1.SlotAvailabilityService(aiModelSlot.getModel());
+        (0, BookingFlowFunctions_1.initializeCascadingServices)(bookingService, yAdminApi, selectionParserService, aIDateParserService, slotChecker);
         // const yClientsApi = new YClientsAPI(envConfigManager.getYClientsConfig())
         // const yClientsDataFetcher = new YClientsDataFetcher(yClientsApi)
         // const jsonCacheService = new JsonCacheService(yClientsDataFetcher)
@@ -220,6 +229,7 @@ main().catch((error) => {
     appLogger.error("Глобальная ошибка, завершение программа", error);
     process.exit(1);
 });
+//todo: добавить возможность добавлять коммент к записи
 // async function fetchData() {
 //     const envConfigManager = new EnvConfigManager()
 //     const yClientsApi = new YClientsAPI(envConfigManager.getYClientsConfig())

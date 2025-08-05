@@ -186,11 +186,30 @@ export class YadminApiClient {
     }
 
     // 10. Обновление записи
-    async updateRecord(recordId: string, updateData: IUpdateRecordData): Promise<IApiResponse<{ message: string }>> {
-        return this.makeRequest<{ message: string }>({
+    async checkRescheduleAvailability(
+        companyId: number,
+        recordId: string,
+        new_datetime: string
+    ): Promise<IApiResponse<IRescheduleCheckResponse>> {
+        return this.makeRequest<IRescheduleCheckResponse>({
+            method: 'POST',
+            url: `/api/v1/companies/${companyId}/records/${recordId}/check-reschedule`,
+            data: {
+                new_datetime
+            }
+        });
+    }
+
+// Перенос записи
+    async rescheduleRecord(
+        companyId: number,
+        recordId: string,
+        rescheduleData: IRescheduleRequest
+    ): Promise<IApiResponse<IRescheduleResponse>> {
+        return this.makeRequest<IRescheduleResponse>({
             method: 'PUT',
-            url: `/api/v1/records/${recordId}`,
-            data: updateData
+            url: `/api/v1/companies/${companyId}/records/${recordId}/reschedule`,
+            data: rescheduleData
         });
     }
 
@@ -221,4 +240,27 @@ interface IBookingResponse {
     total_price: number,
     total_duration: number,
 }
+
+// Добавь в конец файла YadminApiClient.ts:
+
+interface IRescheduleRequest {
+    new_datetime: string; // ISO format: "2025-08-14T11:15:00+03:00"
+    comment?: string;
+}
+
+interface IRescheduleCheckResponse {
+    available_slots: {
+        requested_date: string,
+        requested_date_available: string,
+        available_days: Array<IStaffSlots>
+    }
+    requested_datetime: string;
+}
+
+interface IRescheduleResponse {
+    message: string;
+    record_id?: string | number;
+    new_datetime?: string;
+}
+
 export default YadminApiClient;

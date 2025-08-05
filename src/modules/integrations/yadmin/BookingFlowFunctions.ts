@@ -7,10 +7,10 @@ import {ConversationContext, SelectionParserService} from "@/modules/integration
 import {YadminApiClientFactory} from "@/modules/integrations/yadmin/YadminApiClientFactory";
 import {EnvConfigManager} from "@/modules/config/EnvConfigManager";
 import {ICompany, IServiceCategory, IServiceStaff} from "@/modules/integrations/yadmin/interfaces";
-import {YClientsAPI} from "@/modules/integrations/y2clients/YClientsAPI";
-import {AIDateParserService} from "@/modules/integrations/y2clients/AIDateParserService";
 import YadminApiClient from "@/modules/integrations/yadmin/YadminApiClient";
 import console from "node:console";
+import {AIDateParserService} from "@/modules/integrations/yadmin/AIDateParserService";
+import {SlotAvailabilityService} from "@/modules/integrations/yadmin/SlotAvailabilityService";
 
 
 
@@ -23,7 +23,9 @@ export function initializeCascadingServices(
     yadminAPI: YadminApiClient,
     selectionParser: SelectionParserService,
     aIDateParserService: AIDateParserService,
+    slotAvailabilityService: SlotAvailabilityService
 ) {
+    DIContainer.register(SlotAvailabilityService, slotAvailabilityService);
     DIContainer.register(SelectionParserService, selectionParser);
     DIContainer.register(BookingContextService, contextService);
     DIContainer.register(YadminApiClient, yadminAPI);
@@ -130,6 +132,15 @@ export const save_phone = async (state: EnhancedState, params: { phone: string }
             id: parseFloat(state.userId),
             platform: state.platform
         });
+
+        const phoneRegex = /^\+7\d{10}$/;
+
+        if(!phoneRegex.test(params.phone)) {
+            return {
+                success: false,
+                message: "Телефон должен быть в формате +7##########"
+            }
+        }
 
         if (existingUser) {
             const updatedUser = await userService.updateUser(existingUser.id, {
@@ -852,6 +863,7 @@ export const get_available_times = async (context: EnhancedState) =>
             messageHistory: context.messages.slice(-10),
         };
 
+        console.log("conversationContext",conversationContext)
         const parsedDateResult = await dateParser.parseDateAndTime(userInput?.toString(), conversationContext);
 
         if (!parsedDateResult.success || !parsedDateResult.date) {
@@ -964,6 +976,7 @@ export const select_time = async (context: EnhancedState) =>
                 messageHistory: context.messages.slice(-10),
             };
 
+            console.log("conversationContext",conversationContext)
             let parseResult =  await dateParser.parseDateAndTime(userInput.toString(), conversationContext, scheduleText);
 
 
@@ -1173,7 +1186,6 @@ export const get_client_bookings = async (context: EnhancedState, params: {
             };
         })
 
-        console.log(formattedBookings)
         let message = `Вот Ваши записи:\n\n`;
 
         formattedBookings.forEach((booking: { services: any[]; date: any; time: any; master_name: any; address: any; }, index: number) => {
@@ -1206,7 +1218,6 @@ export const cancel_booking = async (context: EnhancedState, params: {
     const logger = LoggerFactory.create("cancel_booking");
 
     try {
-        const yclientsAPI = DIContainer.get<YClientsAPI>(YClientsAPI);
         let userInput = context?.currentHumanMessage?.content;
 
         const fetchResult = await yAdminApi.getClientRecords(params.client_phone);
@@ -1282,6 +1293,373 @@ export const cancel_booking = async (context: EnhancedState, params: {
         return {
             success: false,
             error: "Не удалось отменить запись. Обратитесь к администратору."
+        };
+    }
+};
+
+export const get_reschedule_slots = async (context: EnhancedState) => {
+    const logger = LoggerFactory.create("get_reschedule_slots");
+
+    try {
+        const dateParser = DIContainer.get<AIDateParserService>(AIDateParserService);
+
+
+        const userService = new UserService();
+
+        const existingUser = await userService.findUser({
+            id: parseFloat(context.userId),
+            platform: context.platform
+        });
+
+        if(!existingUser?.phoneNumber) {
+            return {
+                success: false,
+                message: "Сначала необходимо сохранить номер телефона клиента"
+            }
+        }
+
+        const fetchResult = await yAdminApi.getClientRecords(existingUser.phoneNumber);
+
+        if (!fetchResult.success) {
+            return {
+                success: false,
+                error: fetchResult.error
+            };
+        }
+
+        const bookings = fetchResult.data;
+        if (Array.isArray(bookings) && bookings.length === 0 || (!Array.isArray(bookings) && bookings.records.length === 0)) {
+            return {
+                success: false,
+                error: "У Вас нет записей для переноса"
+            };
+        }
+
+        const userInput = context?.currentHumanMessage?.content;
+        if (!userInput) {
+            return {
+                success: false,
+                error: "Не указана запись для переноса"
+            };
+        }
+
+        // @ts-ignore
+        const formattedBookings = bookings.records.map((booking: any) => {
+            return {
+                yclients_id: booking.yclients_id,
+                company_yclients_id: booking.company_yclients_id,
+                address: booking.company?.address,
+                date: booking.date,
+                time: booking.datetime,
+                master_name: booking.staff.name,
+                services: booking.services.map((service: { id: any; title: any; cost: any; }) => ({
+                    title: service.title,
+                    cost: service.cost
+                })),
+                total_cost: booking.services.reduce((sum: any, s: { cost: any; }) => sum + s.cost, 0),
+                duration: Math.floor(booking.seance_length / 60),
+            };
+        })
+
+        console.log(formattedBookings)
+
+        const selectedBookingId = await selectBookingIdFromInput(
+            userInput.toString(),
+            formattedBookings,
+            context
+        );
+
+        if (!selectedBookingId) {
+            return {
+                success: false,
+                error: "Не удалось определить какую запись перенести"
+            };
+        }
+
+        const bookingToReschedule = formattedBookings.find(
+            (booking: any) => booking.yclients_id === selectedBookingId
+        );
+
+        if (!bookingToReschedule) {
+            return {
+                success: false,
+                error: "Запись для переноса не найдена"
+            };
+        }
+
+
+        let bookingsForParsing = ""
+        bookingsForParsing += `ID ${bookingToReschedule.yclients_id}`
+        bookingsForParsing += `TITLE ${bookingToReschedule.services.map((s: { title: any; }) => s.title).join(', ')}`
+        bookingsForParsing += `TIME: ${bookingToReschedule.date} в ${bookingToReschedule.time}\nМастер: ${bookingToReschedule.master_name}\nФилиал: ${bookingToReschedule.branch_name}`
+
+        const lastBotMessage = getLastBotMessage(context);
+
+        const conversationContext: ConversationContext = {
+            lastBotMessage: lastBotMessage,
+            lastUserMessage: userInput.toString(),
+            messageHistory: context.messages.slice(-15),
+        };
+
+
+        console.log("conversationContext",conversationContext)
+        const parsedDateResult = await dateParser.parseDateAndTime(userInput?.toString(), conversationContext,"", bookingsForParsing);
+
+        console.log(parsedDateResult)
+        if (!parsedDateResult.success || !parsedDateResult.date) {
+            return {
+                success: false,
+                error: `Не удалось понять дату "${userInput.toString()}". ${parsedDateResult.error}`,
+            };
+        }
+
+        const checkResult: any = await yAdminApi.checkRescheduleAvailability(
+            formattedBookings.find((b: any) => b.yclients_id === selectedBookingId)?.company_yclients_id,
+            selectedBookingId.toString(),
+            parsedDateResult.date.toString()
+        );
+
+        if (!checkResult.success) {
+            return {
+                success: false,
+                error: checkResult.error || "Не удалось проверить доступность времени"
+            };
+        }
+
+
+        console.log(checkResult.data?.available_slots)
+
+        let slots = []
+        let message = ""
+
+        if (checkResult.data?.available_slots?.available_days.length > 0) {
+            if(!checkResult.data.available_slots.requested_date_available) {
+                message += `На выбранную вами дату записи нет`;
+            }
+            message += "**Доступные слоты для переноса:**\n";
+
+            for(const a_day of checkResult.data.available_slots.available_days) {
+                message += `Дата ${a_day.date}`
+                console.log( a_day.time_periods)
+                slots = a_day.time_periods
+                a_day.time_periods.forEach((slot: any) => {
+                    message += `• ${slot}\n`;
+                });
+            }
+
+
+        }
+
+        const slotAvailabilityService = DIContainer.get<SlotAvailabilityService>(SlotAvailabilityService);
+
+        const result = await slotAvailabilityService.checkSlotAvailability(
+            userInput.toString(),
+            slots,
+            parsedDateResult.datetime
+        );
+
+        console.log(result)
+        if (result.success) {
+            if (result.isAvailable) {
+                if (result.exactMatch) {
+                    return {
+                        success: true,
+                        message: message,
+                    };
+                } else {
+                    console.log(`⚠️ Точного времени нет, но есть альтернативы: ${result.alternativeSlots?.join(', ')}`);
+
+                    return {
+                        success: false,
+                        message: message,
+                    };
+                }
+            } else {
+                console.log(`❌ Запрашиваемое время недоступно`);
+                return {
+                    success: false,
+                    message: message,
+                };
+            }
+        }
+
+
+        return {
+            success: true,
+            message: message,
+
+        };
+
+    } catch (error) {
+        logger.error("Ошибка проверки переноса", error as Error);
+        return {
+            success: false,
+            error: "Не удалось проверить возможность переноса"
+        };
+    }
+};
+
+export const reschedule_booking = async (context: EnhancedState) => {
+    const logger = LoggerFactory.create("reschedule_booking");
+
+    try {
+        const dateParser = DIContainer.get<AIDateParserService>(AIDateParserService);
+
+        const userService = new UserService();
+
+        const existingUser = await userService.findUser({
+            id: parseFloat(context.userId),
+            platform: context.platform
+        });
+
+        if(!existingUser?.phoneNumber) {
+            return {
+                success: false,
+                message: "Сначала необходимо сохранить номер телефона клиента"
+            }
+        }
+
+        const fetchResult = await yAdminApi.getClientRecords(existingUser.phoneNumber);
+
+        if (!fetchResult.success) {
+            return {
+                success: false,
+                error: fetchResult.error
+            };
+        }
+
+        const bookings = fetchResult.data;
+        if (Array.isArray(bookings) && bookings.length === 0 || (!Array.isArray(bookings) && bookings.records.length === 0)) {
+            return {
+                success: false,
+                error: "У Вас нет записей для переноса"
+            };
+        }
+
+        const userInput = context?.currentHumanMessage?.content;
+        if (!userInput) {
+            return {
+                success: false,
+                error: "Не указана запись для переноса"
+            };
+        }
+
+        // @ts-ignore
+        const formattedBookings = bookings.records.map((booking: any) => {
+            return {
+                yclients_id: booking.yclients_id,
+                company_yclients_id: booking.company_yclients_id,
+                address: booking.company?.address,
+                date: booking.date,
+                time: booking.datetime,
+                master_name: booking.staff.name,
+                services: booking.services.map((service: { id: any; title: any; cost: any; }) => ({
+                    title: service.title,
+                    cost: service.cost
+                })),
+                total_cost: booking.services.reduce((sum: any, s: { cost: any; }) => sum + s.cost, 0),
+                duration: Math.floor(booking.seance_length / 60),
+            };
+        })
+
+
+        const selectedBookingId = await selectBookingIdFromInput(
+            userInput.toString(),
+            formattedBookings,
+            context
+        );
+
+        if (!selectedBookingId) {
+            return {
+                success: false,
+                error: "Не удалось определить какую запись перенести"
+            };
+        }
+
+        const bookingToReschedule = formattedBookings.find(
+            (booking: any) => booking.yclients_id === selectedBookingId
+        );
+
+        if (!bookingToReschedule) {
+            return {
+                success: false,
+                error: "Запись для переноса не найдена"
+            };
+        }
+
+
+        let bookingsForParsing = ""
+        bookingsForParsing += `ID ${bookingToReschedule.yclients_id}`
+        bookingsForParsing += `TITLE ${bookingToReschedule.services.map((s: { title: any; }) => s.title).join(', ')}`
+        bookingsForParsing += `TIME: ${bookingToReschedule.date} в ${bookingToReschedule.time}\nМастер: ${bookingToReschedule.master_name}\nФилиал: ${bookingToReschedule.branch_name}`
+
+
+        const lastBotMessage = getLastBotMessage(context);
+
+        const conversationContext: ConversationContext = {
+            lastBotMessage: lastBotMessage,
+            lastUserMessage: userInput.toString(),
+            messageHistory: context.messages.slice(-15),
+        };
+
+        console.log("conversationContext",conversationContext)
+        const parsedDateResult = await dateParser.parseDateAndTime(userInput?.toString(), conversationContext, "", bookingsForParsing);
+
+        console.log(parsedDateResult)
+        if (!parsedDateResult.success || !parsedDateResult.datetime ) {
+            return {
+                success: false,
+                error: `Не удалось понять дату "${userInput.toString()}". ${parsedDateResult.error}`,
+            };
+        }
+
+
+
+
+        console.log({
+            new_datetime: parsedDateResult.datetime ,
+            comment: ""
+        })
+
+        // const checkResult: any = await yAdminApi.checkRescheduleAvailability(
+        //     formattedBookings.find((b: any) => b.yclients_id === selectedBookingId)?.company_yclients_id,
+        //     selectedBookingId.toString(),
+        //     parsedDateResult.datetime.toString()
+        // );
+        //
+        // if (!checkResult.success) {
+        //     return {
+        //         success: false,
+        //         error: checkResult.error || "Не удалось проверить доступность времени"
+        //     };
+        // }
+
+        const rescheduleResult = await yAdminApi.rescheduleRecord(
+            bookingToReschedule.company_yclients_id,
+            selectedBookingId.toString(),
+            {
+                new_datetime: parsedDateResult.datetime ,
+                comment: ""
+            }
+        );
+
+        if (!rescheduleResult.success) {
+            return {
+                success: false,
+                error: rescheduleResult.error || "Не удалось перенести запись"
+            };
+        }
+
+        return {
+            success: true,
+            message: `✅ Запись успешно перенесена!`
+        };
+
+    } catch (error) {
+        logger.error("Ошибка переноса записи", error as Error);
+        return {
+            success: false,
+            error: "Не удалось перенести запись. Обратитесь к администратору."
         };
     }
 };
@@ -1399,9 +1777,11 @@ function formatScheduleForAI(data: any, requestedDate?: string): string {
 function getLastBotMessage(context: EnhancedState ): string {
     let lastBotMessage = "";
 
+    console.log("getLastBotMessage", context.messages.length, context)
     for (let i = context.messages.length - 1; i >= 0; i--) {
         const it = context.messages[i];
-        if (it.getType() === "ai") {
+        console.log(it, it.getType())
+        if (it.getType() === "ai" && it.content) {
             lastBotMessage = it.content?.toString() || "";
             break;
         }
