@@ -33,7 +33,7 @@ import {PlatformEnum} from "@/modules/message/interfaces/IMessage";
 import {TelegramAdminService} from "@/modules/admin/TelegramAdminService";
 import {AdapterManager} from "@/modules/adapters/AdapterManager";
 import {AIMessage} from "@langchain/core/messages";
-import {TypingIndicatorManager} from "@/modules/adapters/telegram/TypingIndicatorManager";
+import {TelegramTypingIndicator} from "@/modules/adapters/telegram/TelegramTypingIndicator";
 import {WhatsAppMessageHandler} from "@/modules/adapters/whatsapp/WhatsAppMessageHandler";
 import {WhatsAppAdapter} from "@/modules/adapters/whatsapp/WhatsAppAdapter";
 import {AIProviderFactory} from "@/modules/ai/AIProviderFactory";
@@ -58,6 +58,8 @@ import {BookingContextService} from "@/modules/db/services/booking/BookingContex
 import {SelectionParserService} from "@/modules/integrations/SelectionParserService";
 import {AIDateParserService} from "@/modules/integrations/yadmin/AIDateParserService";
 import {SlotAvailabilityService} from "@/modules/integrations/yadmin/SlotAvailabilityService";
+import {WhatsAppTypingIndicator} from "@/modules/adapters/whatsapp/WhatsAppTypingIndicator";
+import {UniversalTypingIndicatorManager} from "@/modules/message/UniversalTypingIndicatorManager";
 
 
 // import {
@@ -235,7 +237,13 @@ async function main() {
     // todo: длбавить чтоыбы стопалось все
     // errorHandler.setManager(messageManager)
 
-    const typingManager = new TypingIndicatorManager(telegramAdapter.bot)
+    const typingManager = new UniversalTypingIndicatorManager()
+    const telegramTyping = new TelegramTypingIndicator(telegramAdapter.bot)
+    const whatsappTyping = new WhatsAppTypingIndicator(whatsappAdapter.getClient())
+
+    typingManager.registerIndicator(PlatformEnum.TELEGRAM, telegramTyping);
+    typingManager.registerIndicator(PlatformEnum.WHATSAPP, whatsappTyping);
+
 
 
 

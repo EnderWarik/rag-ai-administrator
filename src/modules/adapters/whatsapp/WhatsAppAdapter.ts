@@ -67,6 +67,10 @@ export class WhatsAppAdapter implements IInputMessageAdapter {
         }
     }
 
+    getClient(): Client {
+        return this.client;
+    }
+
     async sendMessage(chatId: string, content: string, options?: any): Promise<void> {
         if (!this.isRunning || !this.isReady) {
             this.logger.warn("[sendMessage] Невозможно отправить сообщение, адаптер не готов");

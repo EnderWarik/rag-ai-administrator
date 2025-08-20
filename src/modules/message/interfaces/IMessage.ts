@@ -13,6 +13,7 @@ interface IMessageMetadata {
     userName?: string;
     fullName?: string;
     isGroup?: boolean;
+    phoneNumber?: string;
     replyToMessageId?: string;
     messageId?: string;
     attachments?: IAttachment[];
