@@ -2,3 +2,6 @@
 .idea
 ./dist/*
 /whatsapp-session
+.env
+.env.production
+.env.local
