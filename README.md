@@ -1,155 +1,143 @@
-использую typeORM
-postresql
-qdrant
+# Beauty Bot - RAG-агент для салонов красоты
 
-to create first migration or after change model
-npm run typeorm migration:generate -- src/modules/db/migrations/InitialSchema -d src/modules/db/AppDataSource.ts
+## Описание проекта
 
-принять миграцию
-npm run typeorm migration:run -- -d src/modules/db/AppDataSource.ts
-
-откад последней миграции
-npm run typeorm migration:revert
-
-OPENAI_API_KEY=
-LOG_LEVEL=DEBUG
-NODE_ENV=development
-APP_VERSION= 0.0.1
-AI_CONFIG_PATH=
-
-- логирование - консоль
--
-
-LOG_LEVEL=ERROR
-appLogger.info("")
-appLogger.warn("")
-appLogger.error("")
-appLogger.debug("")
-const timer = appLogger.time("Приложение начало работу")
-timer();
-
-config yml or json
-model:
-provider: ONLY openai support now
-name: model-name
-temperature:
-maxTokens:
-
-functions:
-name: eng name = function name in code
-parameters:
-type: 'string' | 'number' | 'boolean' | 'object' | 'array';
-format: "email" or "phone" or unset - for base validate
-
-# Документация конфигурационного файла (ai-config.yml)
-
-default path - ./ai-config.yaml
-Ниже приведена структура конфигурационного файла в формате YAML. В скобках после каждого ключа указан ожидаемый тип
-данных (в терминах TypeScript). Комментарии поясняют назначение каждого поля.
+Beauty Bot — это интеллектуальный AI-ассистент для автоматизации общения с клиентами салонов красоты. Система построена на основе **RAG (Retrieval-Augmented Generation)** архитектуры с использованием **LangGraph** для управления состоянием диалога и поддержкой нескольких платформ (Telegram, WhatsApp).
 
 ---
 
+## 🏗️ Архитектура RAG-агента
+
+### Граф состояний (State Graph)
+
+Ядро системы построено на LangGraph с реализацией обработки сообщений:
+
+![Граф состояний RAG-агента](docs/images/state_graph.png)
+
+### Узлы графа состояний
+
+| Узел | Описание |
+|------|----------|
+| `memory_extraction` | Сохраняет входящее сообщение пользователя в краткосрочную память |
+| `memory_injection` | Загружает контекст: summary, историю сообщений и релевантные воспоминания |
+| `agent` | Генерирует ответ с помощью LLM, принимает решение о вызове функций |
+| `tools` | Выполняет вызванные функции и возвращает результаты |
+| `summarization` | Создает сжатое summary при превышении порога сообщений |
+
+---
+
+## 🔄 Общая архитектура системы
+
+![Общая архитектура системы](docs/images/system_architecture.png)
+
+---
+
+## 🔧 Технологический стек
+
+| Категория | Технологии |
+|-----------|------------|
+| **Язык** | TypeScript, Node.js |
+| **AI Framework** | LangChain, LangGraph |
+| **LLM Провайдеры** | OpenAI (GPT-4o-mini), Claude |
+| **База данных** | PostgreSQL + TypeORM |
+| **Векторная БД** | Qdrant |
+| **Очереди** | RabbitMQ |
+| **Мессенджеры** | Telegram (node-telegram-bot-api), WhatsApp (whatsapp-web.js) |
+| **Трейсинг** | LangSmith |
+| **Контейнеризация** | Docker, Docker Compose |
+
+---
+
+## ⚙️ Конфигурация AI (ai-config.yaml)
+
+Файл `ai-config.yaml` управляет поведением AI-ассистента:
+
 ```yaml
-# 1. Настройки модели (model) — определяет, какую LLM и с какими параметрами использовать
-model: # object
-  provider: openai       # string   — поставщик модели (например, "openai")
-  name: gpt-4o-mini      # string   — имя модели (например, "gpt-4o-mini", "gpt-3.5-turbo")
-  temperature: 0.3       # number   — степень случайности генерации (от 0 до 1)
-  maxTokens: 2000        # number   — максимальное число токенов для генерации (prompt + completion)
+# Настройки модели
+model:
+  provider: openai           # Провайдер: openai, claude
+  name: gpt-4o-mini          # Модель
+  temperature: 0.3           # Креативность (0-1)
+  maxTokens: 2000            # Максимум токенов
 
-# 2. Системный промпт (systemPrompt) — инструкции, которые видит модель как первое сообщение
-systemPrompt: |          # string   — многострочный литерал YAML
-  Ты — профессиональный AI-ассистент.
-
+# Системный промпт
+systemPrompt: |
+  Ты — профессиональный AI-ассистент салона красоты.
+  
   ВАЖНЫЕ ПРАВИЛА:
-  1. Ты автоматически получаешь результаты функций, когда они необходимы для ответа
-  2. НЕ упоминай пользователю, что ты вызываешь функции — просто используй полученные данные
-  3. Давай естественные, дружелюбные ответы на основе полученной информации
-  4. Если функция вернула ошибку, предложи альтернативное решение
+  1. Автоматически используй функции для получения данных
+  2. НЕ упоминай вызов функций пользователю
+  3. Давай естественные, дружелюбные ответы
 
-  Стиль общения:
-  - Будь вежливым и дружелюбным
-  - Обращайся на "Вы"
-  - Используй эмодзи умеренно
-  - Отвечай конкретно и по существу
+# Настройки памяти
+memory:
+  shortTerm:
+    maxMessages: 50          # Максимум сообщений в истории
+    summaryTrigger: 30       # Триггер суммаризации
+  longTerm:
+    enabled: true            # Включить долгосрочную память
+    extractionTrigger: 10    # Триггер извлечения фактов
+  summary:
+    enabled: true            # Включить суммаризацию
 
-# 3. Дополнительные инструкции (instructions) — параметры работы с контекстом и дополнительные подсказки
-instructions: # object
-  role: assistant                 # string   — роль, под которой выступает бот (обычно "assistant")
-  contextWindow: 30               # number   — сколько последних сообщений хранить и передавать в модель
-  customInstructions: # string[] — список кратких инструкций/напоминаний
-    - Всегда проверяй результаты функций перед ответом
-    - Если услуга не найдена, предложи похожие варианты
-    - При ошибках будь готов предложить позвонить в салон
-
-# 4. Описание функций (functions) — все инструменты, которые может вызвать модель
-functions: # array of objects
-  - name: getCurrentTime          # string   — уникальное имя функции
-    description: «Получить текущее время и дату»  # string   — назначение функции
-    enabled: true                 # boolean  — флаг, включена ли функция
-    parameters: # array of objects  — список параметров, которые принимает функция
-      - name: timezone            # string   — название аргумента
-        type: string              # string   — тип в терминах TypeScript (string | number | boolean | object | array)
-        description: «Часовой пояс»  # string   — пояснение, что именно нужно передать
-        required: true            # boolean  — является ли параметр обязательным
-        default: Europe/Moscow    # string   — значение по умолчанию (если не указан)
-    conditions: # array of objects  — (необязательно) правила, когда модель должна вызывать эту функцию
-      - type: keyword             # string   — тип условия (например, поиск ключевого слова)
-        value: # string[] — список ключевых слов
-          - время
-          - времени
-          - который час
-          - сколько времени
-          - текущее время
-      - type: keyword
-        value:
-          - дата
-          - число
-          - день недели
-          - какой сегодня
-          - сегодня
-    examples: # string[] — примеры пользовательских запросов, триггерящих вызов функции
-      - "Который сейчас час?"
-      - "Какое сегодня число?"
-      - "Подскажите текущее время"
-
-  - name: connectOperator         # string
-    description: «Соединить с живым оператором»  # string
-    enabled: true                 # boolean
+# Объявление функций
+functions:
+  - name: get_services
+    description: "Получить список услуг салона"
+    enabled: true
     parameters:
-      - name: reason              # string
-        type: string              # string
-        description: «Причина обращения к оператору»  # string
-        required: true            # boolean
-    conditions:
-      - type: keyword             # string
-        value:
-          - оператор
-          - менеджер
-          - администратор
-          - человек
-          - позовите
-          - соедините
-          - переведите
-          - хочу поговорить
-        operator: contains        # string   — операция сравнения (contains | equals и т.д.)
-        score: 5                  # number   — вес условия (опционально)
-      - type: keyword
-        value:
-          - жалоба
-          - претензия
-          - недоволен
-          - возмущен
-          - скандал
-        operator: contains
-        score: 10
-    examples:
-      - "Позовите менеджера"
-      - "Хочу пожаловаться на обслуживание"
-      - "Соедините меня с человеком"
+      - name: category
+        type: string
+        description: "Категория услуг"
+        required: false
 ```
 
-to run
-docker-compose up -d
+---
 
-AI_CONFIG_PATH путь до конфига аии, по умолчанию /ai-config.yaml
+## 🧠 Компоненты системы
+
+### GraphController
+
+Центральный контроллер, управляющий потоком обработки сообщений:
+
+- Создает и компилирует StateGraph
+- Определяет узлы: `memory_extraction`, `memory_injection`, `agent`, `tools`, `summarization`
+- Реализует условные переходы между состояниями
+
+### AIProcessor
+
+Обёртка над скомпилированным графом для обработки входящих сообщений:
+
+- Принимает сообщение от пользователя
+- Запускает граф обработки
+- Возвращает финальный ответ
+
+### MemoryManager
+
+Управляет краткосрочной и долгосрочной памятью:
+
+- **Краткосрочная память** (PostgreSQL): последние N сообщений диалога
+- **Долгосрочная память** (Qdrant): извлеченные факты о пользователе
+- **Summary**: сжатое резюме длинных диалогов
+
+### ToolsManager
+
+Управляет функциями (tools), доступными AI:
+
+- Динамическая регистрация обработчиков
+- Валидация параметров через Zod
+- Выполнение функций с контекстом
+
+### PromptGenerator
+
+Генерирует расширенный системный промпт:
+
+- Базовый промпт из конфигурации
+- Описания доступных функций
+- Правила использования функций
+
+---
+
+## 📸 Пример использования
+
+![Пример работы бота](public/beauty.png)
